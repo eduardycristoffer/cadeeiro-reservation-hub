@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { scopedUnits } from "@/lib/scope";
+import { getFocusUnit, scopedUnits } from "@/lib/scope";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CheckCircle2, ChevronRight, Clock, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -40,11 +40,15 @@ async function load(): Promise<Data> {
   const [y, m] = today.split("-").map(Number) as [number, number];
   const first = `${y}-${String(m).padStart(2, "0")}-01`;
   const last = `${y}-${String(m).padStart(2, "0")}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+  const unit = getFocusUnit();
+  let todayQ = sb.from("reservations").select("id,reservation_time,party_size,status,arrived_at,is_large_group,customers(full_name),units(name)")
+    .eq("reservation_date", today).in("status", ["pendente", "confirmada", "concluida"]).order("reservation_time").limit(300);
+  let monthQ = sb.from("reservations").select("party_size,status").gte("reservation_date", first).lte("reservation_date", last).limit(5000);
+  if (unit) { todayQ = todayQ.eq("unit_id", unit); monthQ = monthQ.eq("unit_id", unit); }
   const [r, s, mo] = await Promise.all([
-    sb.from("reservations").select("id,reservation_time,party_size,status,arrived_at,is_large_group,customers(full_name),units(name)")
-      .eq("reservation_date", today).in("status", ["pendente", "confirmada", "concluida"]).order("reservation_time").limit(300),
+    todayQ,
     sb.from("sac_tickets").select("id", { count: "exact", head: true }).in("status", ["aberto", "em_andamento", "aguardando_cliente"]),
-    sb.from("reservations").select("party_size,status").gte("reservation_date", first).lte("reservation_date", last).limit(5000),
+    monthQ,
   ]);
   if (r.error) throw r.error;
   let month: Month | null = null;
@@ -145,7 +149,7 @@ function AdminHome() {
                         <span className="min-w-0 whitespace-normal"><span className="block font-medium">{r.customers?.full_name ?? "Cliente"}</span><span className="block text-xs text-muted-foreground">{r.party_size} pessoas · {r.units?.name}</span></span>
                         <StatusBadge status={r.status} />
                       </Button>
-                      {!queued.has(r.id) && r.status === "pendente" ? <PendingActions id={r.id} isLargeGroup={r.is_large_group} onChanged={refresh} size="default" className="mt-2" /> : r.status === "confirmada" ? <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2"><Button className="h-11" disabled={busyId === r.id || !!r.arrived_at} onClick={() => arrival(r.id)}>{r.arrived_at ? "Já chegou" : "Chegou"}</Button><Button variant="ghost" className="h-11 px-4 text-destructive" onClick={() => setCancelId(r.id)}>Cancelar</Button></div> : null}
+                      {!queued.has(r.id) && r.status === "pendente" ? <PendingActions id={r.id} onChanged={refresh} size="default" className="mt-2" /> : r.status === "confirmada" ? <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2"><Button className="h-11" disabled={busyId === r.id || !!r.arrived_at} onClick={() => arrival(r.id)}>{r.arrived_at ? "Já chegou" : "Chegou"}</Button><Button variant="ghost" className="h-11 px-4 text-destructive" onClick={() => setCancelId(r.id)}>Cancelar</Button></div> : null}
                     </li>
                   ))}
                 </ul>

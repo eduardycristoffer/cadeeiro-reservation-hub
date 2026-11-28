@@ -64,11 +64,6 @@ export function canTransition(from: ReservationStatus, to: ReservationStatus): b
   return TRANSITIONS[from].includes(to);
 }
 
-/** Grupos grandes só podem ser confirmados por admin. */
-export function canConfirmLargeGroup(isLargeGroup: boolean, canManage: boolean): boolean {
-  return !isLargeGroup || canManage;
-}
-
 export type Period = "hoje" | "amanha" | "semana" | "mes" | "intervalo" | "todas";
 
 export function periodRange(period: Period, today: Date, custom?: { from?: string | undefined; to?: string | undefined }): { from?: string | undefined; to?: string | undefined } {

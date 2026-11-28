@@ -50,9 +50,9 @@ export function NewReservationDialog({ open, units, onClose, onCreated }: {
 }
 
 function Form({ units, onClose, onCreated }: { units: { id: string; name: string }[]; onClose: () => void; onCreated: (id: string) => void }) {
-  const { scope } = useScope();
+  const { scope, unitId: focusUnit } = useScope();
   const [step, setStep] = useState(0);
-  const [unitId, setUnitId] = useState(() => preferredUnitId(units, scope?.defaultUnitId ?? null));
+  const [unitId, setUnitId] = useState(() => preferredUnitId(units, focusUnit ?? scope?.defaultUnitId ?? null));
   const [today] = useState(() => toIsoDate(new Date()));
   const [date, setDate] = useState(today);
   const [calOpen, setCalOpen] = useState(false);
@@ -153,7 +153,7 @@ function Form({ units, onClose, onCreated }: { units: { id: string; name: string
       return;
     }
     const row = (Array.isArray(data) ? data[0] : data) as { id: string; protocol: string; status: string };
-    toast.success(`Reserva ${row.protocol} criada`, { description: row.status === "confirmada" ? "Confirmação enviada ao WhatsApp do cliente." : status === "confirmada" ? "Ficou pendente: grupo grande precisa de um gestor para confirmar." : undefined });
+    toast.success(`Reserva ${row.protocol} criada`, { description: row.status === "confirmada" ? "Confirmação enviada ao WhatsApp do cliente." : undefined });
     onClose();
     onCreated(row.id);
   }

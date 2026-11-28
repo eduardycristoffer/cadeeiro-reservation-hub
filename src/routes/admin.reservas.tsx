@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { scopedUnits } from "@/lib/scope";
+import { useScope } from "@/lib/scope-context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarX, ChevronLeft, ChevronRight, Loader2, Plus, Search, SlidersHorizontal, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -87,6 +88,9 @@ function Reservas() {
     (patch: Partial<Search>) => navigate({ search: (p) => ({ ...p, pagina: 1, ...patch }), replace: true }),
     [navigate],
   );
+  const { unitId: focusUnit } = useScope();
+  // unidade escolhida no seletor de lojas manda; sem ela vale o filtro da própria tela
+  const unidade = focusUnit ?? search.unidade;
   const [units, setUnits] = useState<Unit[]>([]);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [count, setCount] = useState(0);
@@ -143,7 +147,7 @@ function Reservas() {
       .select(`id,protocol,reservation_date,reservation_time,party_size,origin,status,is_large_group,notes,service,occasion,celebrant_name,campaign,arrived_at,created_at,unit_id,${embed},units(name)`, { count: "exact" });
     if (range.from) query = query.gte("reservation_date", range.from);
     if (range.to) query = query.lte("reservation_date", range.to);
-    if (search.unidade) query = query.eq("unit_id", search.unidade);
+    if (unidade) query = query.eq("unit_id", unidade);
     if (search.status) query = query.eq("status", search.status);
     if (search.origem) query = query.eq("origin", search.origem);
     if (search.servico) query = query.eq("service", search.servico);
@@ -153,9 +157,11 @@ function Reservas() {
       else query = query.ilike("customers.full_name", `%${term}%`);
     }
     const from = (search.pagina - 1) * PAGE;
-    query
-      .order("reservation_date", { ascending: true })
-      .order("reservation_time", { ascending: true })
+    // "Todas": as que chegaram agora primeiro. Hoje/Amanhã/Semana seguem a ordem do dia (cedo → tarde).
+    const ordered = search.periodo === "todas"
+      ? query.order("created_at", { ascending: false }).order("reservation_date", { ascending: false }).order("reservation_time", { ascending: false })
+      : query.order("reservation_date", { ascending: true }).order("reservation_time", { ascending: true });
+    ordered
       .range(from, from + PAGE - 1)
       .then(({ data, error, count }) => {
         if (cancelled) return;
@@ -164,7 +170,7 @@ function Reservas() {
         setCount(count ?? 0);
       });
     return () => { cancelled = true; };
-  }, [search, range, tick]);
+  }, [search, range, tick, unidade]);
 
   const pages = Math.max(1, Math.ceil(count / PAGE));
   const hasFilters = Boolean(search.unidade || search.status || search.origem || search.servico || search.q || search.periodo !== "hoje");
@@ -192,10 +198,12 @@ function Reservas() {
       {(() => {
         const filters = (
           <>
-            <NativeSelect aria-label="Unidade" value={search.unidade ?? ""} onChange={(e) => set({ unidade: e.target.value || undefined })}>
-              <option value="">Todas as unidades</option>
-              {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </NativeSelect>
+            {!focusUnit && (
+              <NativeSelect aria-label="Unidade" value={search.unidade ?? ""} onChange={(e) => set({ unidade: e.target.value || undefined })}>
+                <option value="">Todas as unidades</option>
+                {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </NativeSelect>
+            )}
             <NativeSelect aria-label="Serviço" value={search.servico ?? ""} onChange={(e) => set({ servico: e.target.value || undefined })}><option value="">Todos os serviços</option>{Object.entries(SERVICE_LABEL).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect>
             {search.view === "lista" && (
               <>
@@ -220,7 +228,7 @@ function Reservas() {
             )}
           </>
         );
-        const active = [search.unidade, search.status, search.origem, search.servico, search.periodo !== "hoje" ? "p" : undefined].filter(Boolean).length;
+        const active = [focusUnit ? undefined : search.unidade, search.status, search.origem, search.servico, search.periodo !== "hoje" ? "p" : undefined].filter(Boolean).length;
         return (
           <>
             <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:hidden">
@@ -258,10 +266,10 @@ function Reservas() {
       })()}
 
       {search.view === "calendario" && isMobile ? (
-        <MobileDayView unitId={search.unidade} refDate={search.ref} tick={tick} onRef={(ref) => set({ ref })} onOpen={setOpenId} onChanged={() => setTick((t) => t + 1)} />
+        <MobileDayView unitId={unidade} refDate={search.ref} tick={tick} onRef={(ref) => set({ ref })} onOpen={setOpenId} onChanged={() => setTick((t) => t + 1)} />
       ) : search.view === "calendario" ? (
         <CalendarView
-          unitId={search.unidade}
+          unitId={unidade}
           mode={search.cal}
           refDate={search.ref}
           tick={tick}
@@ -468,7 +476,7 @@ function ReservationCard({ r, queued, onOpen, onChanged }: { r: Row; queued: boo
         </span>
         <StatusBadge status={status} />
       </button>
-      {status === "pendente" && <PendingActions id={r.id} isLargeGroup={r.is_large_group} onChanged={onChanged} size="default" className="mt-3" />}
+      {status === "pendente" && <PendingActions id={r.id} onChanged={onChanged} size="default" className="mt-3" />}
     </article>
   );
 }

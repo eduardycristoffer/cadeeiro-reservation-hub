@@ -171,7 +171,7 @@ export function ReservationDrawer({ id, tick, onClose, onChanged }: { id: string
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   {r.status === "pendente" ? (
-                    <PendingActions id={r.id} isLargeGroup={r.is_large_group} onChanged={() => { onChanged(); onClose(); }} />
+                    <PendingActions id={r.id} onChanged={() => { onChanged(); onClose(); }} />
                   ) : r.status === "confirmada" && !r.arrived_at ? (
                     <Button className="h-12 w-full text-base" disabled={!!busy} onClick={() => run("arrived", () => sb().rpc("mark_reservation_arrived", { _reservation_id: r.id }), "Chegada registrada")}>
                       {busy === "arrived" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirmar chegada"}

@@ -6,8 +6,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/admin/bits";
 import { PendingActions, approve, useCanManage } from "@/components/admin/approvals";
 import { friendlyError, requireSupabase } from "@/lib/supabase";
+import { getFocusUnit } from "@/lib/scope";
 import { fromIsoDate, hhmm, toIsoDate } from "@/lib/format";
-import { OCCASION_LABEL, SERVICE_LABEL, canConfirmLargeGroup, formatPhoneE164, waLink, type OccasionId, type ServiceId } from "@/lib/reservations";
+import { OCCASION_LABEL, SERVICE_LABEL, formatPhoneE164, waLink, type OccasionId, type ServiceId } from "@/lib/reservations";
 import { sortPending, useQueued } from "@/lib/approvals";
 
 export const Route = createFileRoute("/admin/aprovacoes")({
@@ -42,10 +43,12 @@ function Aprovacoes() {
   useEffect(() => {
     let alive = true;
     setErr(null);
-    requireSupabase().from("reservations")
+    let q = requireSupabase().from("reservations")
       .select("id,protocol,reservation_date,reservation_time,party_size,is_large_group,occasion,celebrant_name,notes,service,created_at,customers(full_name,phone_e164),units(name)")
-      .eq("status", "pendente").gte("reservation_date", toIsoDate(new Date())).limit(200)
-      .then(({ data, error }) => {
+      .eq("status", "pendente").gte("reservation_date", toIsoDate(new Date())).limit(200);
+    const unit = getFocusUnit();
+    if (unit) q = q.eq("unit_id", unit);
+    q.then(({ data, error }) => {
         if (!alive) return;
         if (error) { setErr(friendlyError(error)); setRows([]); return; }
         setRows(sortPending((data ?? []) as unknown as P[]));
@@ -61,7 +64,7 @@ function Aprovacoes() {
   }, [refresh]);
 
   const visible = useMemo(() => (rows ?? []).filter((r) => !queued.has(r.id)), [rows, queued]);
-  const approvable = visible.filter((r) => canConfirmLargeGroup(r.is_large_group, canManage));
+  const approvable = visible;
   const selected = approvable.filter((r) => sel.has(r.id)).map((r) => r.id);
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const bulk = (ids: string[]) => { approve(ids, refresh); setSel(new Set()); };
@@ -88,11 +91,10 @@ function Aprovacoes() {
       ) : (
         <ul className="mt-5 grid gap-3 lg:grid-cols-2">
           {visible.map((r) => {
-            const can = canConfirmLargeGroup(r.is_large_group, canManage);
             return (
               <li key={r.id} className="min-w-0 rounded-3xl bg-card p-4 shadow-soft sm:p-5">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
-                  {canManage && can && approvable.length > 1 ? (
+                  {canManage && approvable.length > 1 ? (
                     <Checkbox className="mt-1 h-6 w-6" checked={sel.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label={`Selecionar ${r.customers?.full_name ?? "reserva"}`} />
                   ) : <span className="w-0" />}
                   <div className="min-w-0">
@@ -116,7 +118,7 @@ function Aprovacoes() {
                   <p className="mt-2 inline-flex items-center gap-1.5 text-sm"><PartyPopper className="h-4 w-4 text-brand-ink" aria-hidden="true" />{OCCASION_LABEL[r.occasion]}{r.celebrant_name ? ` · ${r.celebrant_name}` : ""}</p>
                 )}
                 {r.notes && <p className="mt-2 whitespace-pre-wrap rounded-2xl bg-surface p-3 text-sm">{r.notes}</p>}
-                <PendingActions id={r.id} isLargeGroup={r.is_large_group} onChanged={refresh} className="mt-3" />
+                <PendingActions id={r.id} onChanged={refresh} className="mt-3" />
               </li>
             );
           })}
