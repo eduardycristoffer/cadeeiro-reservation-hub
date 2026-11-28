@@ -1,7 +1,7 @@
 import { BrandLogo } from "@/components/BrandLogo";
-import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { BarChart3, Bell, Building2, CalendarDays, Headset, CheckCircle2, HeartHandshake, History, LayoutGrid, LineChart, LogOut, Loader2, Megaphone, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plug, Search, Smartphone, Tag, Target, Truck, UserCircle, Users, Wifi } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarDays, Headset, CheckCircle2, HeartHandshake, History, LayoutGrid, LineChart, LogOut, Loader2, Megaphone, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plug, Plus, Search, Smartphone, Tag, Target, Truck, UserCircle, Users, Wifi } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { usePendingCount } from "@/lib/approvals";
 import { AuthProvider, signOutLogged, useAuth } from "@/lib/auth";
@@ -16,6 +16,9 @@ import { setAppBadge, syncPushOnOpen } from "@/lib/app-state";
 import { InstallBanner } from "@/components/app/InstallBanner";
 import { GlobalSearch } from "@/components/admin/GlobalSearch";
 import { OrgSwitcher } from "@/components/admin/OrgSwitcher";
+import { NewReservationDialog } from "@/components/admin/NewReservationDialog";
+import { OPERATOR_HOME, isOperator, operatorAllows } from "@/lib/operator";
+import { useStaffUnits } from "@/lib/use-staff-units";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { ScopeProvider, useScope } from "@/lib/scope-context";
 import { cn } from "@/lib/utils";
@@ -90,16 +93,21 @@ function AdminShell() {
   }
 
   const isManager = roles.includes("super_admin") || roles.includes("gestor");
-  const nav = NAV.filter((n) => (!("superOnly" in n) || roles.includes("super_admin")) && (!("managerOnly" in n) || isManager));
+  // Operador (só "funcionário"): painel enxuto com aprovações, nova reserva e o app. O resto continua protegido no banco.
+  const operator = isOperator(roles);
+  const nav = NAV.filter((n) => (!("superOnly" in n) || roles.includes("super_admin")) && (!("managerOnly" in n) || isManager) && (!operator || operatorAllows(n.to)));
 
-  return <><SessionGuard /><Shell nav={nav} email={user.email ?? ""} /></>;
+  return <><SessionGuard /><Shell nav={nav} email={user.email ?? ""} operator={operator} /></>;
 }
 
 type NavItem = (typeof NAV)[number];
-const PRIMARY: string[] = ["/admin", "/admin/reservas", "/admin/aprovacoes", "/admin/sac"];
+/** Barra de baixo no celular: duas telas à esquerda, o botão "Nova reserva" no meio, uma à direita e "Mais". */
+const BAR_LEFT: string[] = ["/admin", "/admin/aprovacoes"];
+const BAR_RIGHT: string[] = ["/admin/reservas"];
+const PRIMARY: string[] = [...BAR_LEFT, ...BAR_RIGHT];
 /** Como o menu "Mais" agrupa o resto, para achar cada coisa sem rolar uma lista comprida. */
 const MORE_GROUPS: { title: string; items: string[] }[] = [
-  { title: "Atendimento", items: ["/admin/alertas", "/admin/leads", "/admin/delivery"] },
+  { title: "Atendimento", items: ["/admin/sac", "/admin/alertas", "/admin/leads", "/admin/delivery"] },
   { title: "Marketing", items: ["/admin/anuncios", "/admin/campanhas", "/admin/crm", "/admin/wifi", "/admin/marketing"] },
   { title: "Gestão", items: ["/admin/relatorios", "/admin/valores", "/admin/unidades", "/admin/equipe", "/admin/historico", "/admin/integracoes"] },
   { title: "Minha conta", items: ["/admin/app", "/admin/perfil"] },
@@ -160,36 +168,64 @@ function SideLink({ n, collapsed, count }: { n: NavItem; collapsed: boolean; cou
   return <Tooltip><TooltipTrigger asChild>{link}</TooltipTrigger><TooltipContent side="right" sideOffset={10}>{n.label}{count ? ` · ${count}` : ""}</TooltipContent></Tooltip>;
 }
 
-function Shell({ nav: allNav, email }: { nav: readonly NavItem[]; email: string }) {
+/** Atalho "Nova reserva" do ícone do app (manifest): /admin?nova=1. Lido na abertura, antes de o roteador mexer na URL. */
+let OPEN_NEW_ON_LOAD = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("nova") === "1";
+
+function Shell({ nav: allNav, email, operator }: { nav: readonly NavItem[]; email: string; operator: boolean }) {
   const pending = usePendingCount();
   const sacOpen = useSacOpenCount();
   const alerts = useUnreadAlerts();
   const { ready, epoch } = useScope();
   useEffect(() => { clearSwr(); }, [epoch]); // trocou de loja/escopo: nada do cache antigo aparece
   const { fullName } = useAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // operador que cai numa tela que não é dele (link antigo, atalho, endereço digitado) volta para as aprovações
+  const blocked = operator && !operatorAllows(pathname);
+  useEffect(() => { if (blocked) void navigate({ to: OPERATOR_HOME, replace: true }); }, [blocked, navigate]);
   // sem a migração de alertas no banco o contador não existe: esconde o item em vez de abrir uma tela quebrada
   const nav = allNav.filter((n) => n.to !== "/admin/alertas" || alerts !== null);
   const badge = (to: string) => (to === "/admin/aprovacoes" ? pending : to === "/admin/sac" ? sacOpen : to === "/admin/alertas" ? alerts : null);
   const [more, setMore] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useCollapsed();
-  const primary = nav.filter((n) => PRIMARY.includes(n.to));
+  const barLeft = nav.filter((n) => BAR_LEFT.includes(n.to));
+  const barRight = nav.filter((n) => BAR_RIGHT.includes(n.to));
   const rest = nav.filter((n) => !PRIMARY.includes(n.to));
   const signOut = () => signOutLogged();
   const profile = nav.find((n) => n.to === "/admin/perfil");
   const pages = nav.map((n) => ({ to: n.to, label: n.label, icon: n.icon }));
+  // quem está com a barra de baixo "Mais" cheia de avisos vê o total no botão (SAC aberto + alertas)
+  const moreCount = rest.reduce((s, n) => s + (badge(n.to) ?? 0), 0);
+
+  // nova reserva: um único formulário para o botão do meio, o menu lateral e o atalho do app
+  const units = useStaffUnits();
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState(0);
+  useEffect(() => {
+    if (!OPEN_NEW_ON_LOAD) return;
+    OPEN_NEW_ON_LOAD = false;
+    setCreating(true);
+    try {
+      const q = new URLSearchParams(window.location.search);
+      q.delete("nova");
+      const qs = q.toString();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+    } catch { /* sem history: segue */ }
+  }, []);
 
   // selo com o número de alertas no ícone do app, e renovação silenciosa do aparelho nos alertas no popup
   useEffect(() => { setAppBadge(alerts); }, [alerts]);
   useEffect(() => { void syncPushOnOpen(); }, []);
 
   useEffect(() => {
+    if (operator) return; // a busca global mostra clientes e reservas: não faz parte do painel do operador
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen((o) => !o); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [operator]);
 
   const initial = (fullName || email || "?").trim().charAt(0).toUpperCase();
   return (
@@ -208,19 +244,30 @@ function Shell({ nav: allNav, email }: { nav: readonly NavItem[]; email: string 
             <TooltipContent side="right" sideOffset={10}>{collapsed ? "Expandir menu" : "Recolher menu"}</TooltipContent>
           </Tooltip>
         </div>
-        <div className="shrink-0 pb-2"><OrgSwitcher collapsed={collapsed} /></div>
+        {!operator && <div className="shrink-0 pb-2"><OrgSwitcher collapsed={collapsed} /></div>}
         <div className="shrink-0 px-3 pb-2">
           {collapsed ? (
             <Tooltip><TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-11 w-full text-muted-foreground" aria-label="Buscar" onClick={() => setSearchOpen(true)}><Search /></Button>
-            </TooltipTrigger><TooltipContent side="right" sideOffset={10}>Buscar (Ctrl K)</TooltipContent></Tooltip>
+              <Button size="icon" className="h-11 w-full" aria-label="Nova reserva" onClick={() => setCreating(true)}><Plus /></Button>
+            </TooltipTrigger><TooltipContent side="right" sideOffset={10}>Nova reserva</TooltipContent></Tooltip>
           ) : (
-            <button type="button" onClick={() => setSearchOpen(true)} className="flex h-10 w-full items-center gap-2 rounded-xl border bg-background px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent">
-              <Search className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="flex-1">Buscar…</span>
-              <kbd className="hidden rounded border bg-surface px-1.5 py-0.5 text-[10px] font-medium lg:inline">Ctrl K</kbd>
-            </button>
+            <Button className="h-12 w-full justify-start gap-2 rounded-xl text-base" onClick={() => setCreating(true)}><Plus className="h-5 w-5" /> Nova reserva</Button>
           )}
         </div>
+        {!operator && (
+          <div className="shrink-0 px-3 pb-2">
+            {collapsed ? (
+              <Tooltip><TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-11 w-full text-muted-foreground" aria-label="Buscar" onClick={() => setSearchOpen(true)}><Search /></Button>
+              </TooltipTrigger><TooltipContent side="right" sideOffset={10}>Buscar (Ctrl K)</TooltipContent></Tooltip>
+            ) : (
+              <button type="button" onClick={() => setSearchOpen(true)} className="flex h-10 w-full items-center gap-2 rounded-xl border bg-background px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent">
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="flex-1">Buscar…</span>
+                <kbd className="hidden rounded border bg-surface px-1.5 py-0.5 text-[10px] font-medium lg:inline">Ctrl K</kbd>
+              </button>
+            )}
+          </div>
+        )}
         <nav aria-label="Navegação do painel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]">
           {SECTIONS.map((s) => {
             const items = nav.filter((n) => s.items.includes(n.to));
@@ -251,19 +298,19 @@ function Shell({ nav: allNav, email }: { nav: readonly NavItem[]; email: string 
         <header className="sticky top-0 z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b bg-background/80 px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl md:hidden">
           <BrandLogo className="h-9" />
           <div className="flex items-center">
-            <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Busca global" onClick={() => setSearchOpen(true)}><Search /></Button>
+            {!operator && <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Busca global" onClick={() => setSearchOpen(true)}><Search /></Button>}
             <AlertBell count={alerts} />
           </div>
         </header>
         <main className="admin-content admin-main mx-auto min-w-0 max-w-6xl px-4 pt-5 md:px-10 md:pt-10">
           <InstallBanner />
-          {ready ? <Outlet key={epoch} /> : <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Carregando" /></div>}
+          {ready && !blocked ? <Outlet key={`${epoch}-${created}`} /> : <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Carregando" /></div>}
         </main>
       </div>
 
       <nav aria-label="Atalhos" className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur md:hidden">
-        <div className="grid grid-cols-5">
-          {primary.map((n) => (
+        {(() => {
+          const barLink = (n: NavItem) => (
             <Link key={n.to} to={n.to} activeOptions={{ exact: n.exact }} className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground data-[status=active]:font-semibold data-[status=active]:text-foreground">
               <span className="relative">
                 <n.icon className="h-5 w-5" aria-hidden="true" />
@@ -273,16 +320,35 @@ function Shell({ nav: allNav, email }: { nav: readonly NavItem[]; email: string 
               </span>
               {n.label}
             </Link>
-          ))}
-          <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground">
-            <Menu className="h-5 w-5" aria-hidden="true" /> Mais
-          </button>
-        </div>
+          );
+          // botão do meio: o mais usado, grande e sempre no mesmo lugar
+          const newButton = (
+            <button type="button" onClick={() => setCreating(true)} aria-label="Nova reserva" className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-foreground">
+              <span className="-mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-brand-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"><Plus className="h-7 w-7" aria-hidden="true" /></span>
+              {operator ? "Nova reserva" : "Nova"}
+            </button>
+          );
+          const moreButton = (
+            <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted-foreground">
+              <span className="relative">
+                <Menu className="h-5 w-5" aria-hidden="true" />
+                {moreCount > 0 && !operator ? <span className="absolute -right-3 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-foreground">{moreCount > 99 ? "99+" : moreCount}<span className="sr-only"> pendentes</span></span> : null}
+              </span>
+              {operator ? "Menu" : "Mais"}
+            </button>
+          );
+          return operator ? (
+            <div className="grid grid-cols-3">{barLeft.map(barLink)}{newButton}{moreButton}</div>
+          ) : (
+            <div className="grid grid-cols-5">{barLeft.map(barLink)}{newButton}{barRight.map(barLink)}{moreButton}</div>
+          );
+        })()}
       </nav>
+      <NewReservationDialog open={creating} units={units} onClose={() => setCreating(false)} onCreated={() => setCreated((n) => n + 1)} />
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom-sheet" className="max-h-[88dvh] overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7">
-          <SheetHeader className="text-left"><SheetTitle>Mais opções</SheetTitle></SheetHeader>
-          <div className="-mx-3 mt-3"><OrgSwitcher collapsed={false} /></div>
+          <SheetHeader className="text-left"><SheetTitle>{operator ? "Menu" : "Mais opções"}</SheetTitle></SheetHeader>
+          {!operator && <div className="-mx-3 mt-3"><OrgSwitcher collapsed={false} /></div>}
           <div className="mt-4 space-y-4">
             {MORE_GROUPS.map((g) => {
               const items = rest.filter((n) => g.items.includes(n.to));
@@ -308,7 +374,7 @@ function Shell({ nav: allNav, email }: { nav: readonly NavItem[]; email: string 
           </div>
         </SheetContent>
       </Sheet>
-      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} pages={pages} />
+      {!operator && <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} pages={pages} />}
     </div>
     </TooltipProvider>
   );

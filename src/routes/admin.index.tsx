@@ -95,39 +95,40 @@ function AdminHome() {
       <h1 className="mt-1 text-4xl font-semibold">Hoje</h1>
       <p className="cap1 text-sm text-muted-foreground">{new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}</p>
 
+      <Button className="mt-5 h-14 w-full text-lg" onClick={() => setCreating(true)}><Plus className="h-5 w-5" /> Nova reserva</Button>
+
       {pending ? (
-        <Link to="/admin/aprovacoes" className="mt-5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-3xl bg-status-pending-bg p-4 text-status-pending shadow-soft sm:p-5">
+        <Link to="/admin/aprovacoes" className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-3xl bg-status-pending-bg p-4 text-status-pending shadow-soft sm:p-5">
           <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
           <span className="min-w-0"><span className="block text-lg font-semibold">{pending} aguardando aprovação</span><span className="block text-sm">Toque para aprovar ou recusar</span></span>
           <ChevronRight className="h-5 w-5" aria-hidden="true" />
         </Link>
       ) : null}
 
-      <h2 className="mb-2 mt-5 text-sm font-semibold text-muted-foreground">Hoje</h2>
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+      <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-4">
         <Stat icon={CalendarDays} label="Reservas" value={data ? data.rows.length : null} />
         <Stat icon={Users} label="Pessoas" value={data ? people : null} />
         <Stat icon={CheckCircle2} label="Pendentes" value={pending} />
       </div>
 
-      <h2 className="mb-2 mt-6 text-sm font-semibold text-muted-foreground"><span className="capitalize">{new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", month: "long" })}</span> · no mês</h2>
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        <Stat icon={CalendarDays} label="Reservas" value={data ? (data.month?.reservas ?? null) : null} />
-        <Stat icon={Users} label="Pessoas" value={data ? (data.month?.pessoas ?? null) : null} />
-        <Stat icon={CheckCircle2} label="Pendentes" value={data ? (data.month?.pendentes ?? null) : null} />
-      </div>
-      {data?.month && data.month.canceladas > 0 && <p className="mt-2 text-xs text-muted-foreground">{data.month.canceladas} {data.month.canceladas === 1 ? "cancelada" : "canceladas"} no mês (não entram nos números acima).</p>}
-
       {nextArrival && <section className="mt-5 border-y py-4"><p className="text-xs font-medium text-muted-foreground">Próxima chegada</p><p className="mt-1 text-lg font-semibold">{hhmm(nextArrival.reservation_time)} · {nextArrival.customers?.full_name}</p><p className="text-sm text-muted-foreground">{nextArrival.party_size} pessoas · {nextArrival.units?.name}</p></section>}
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <Button className="h-12 px-2 text-sm" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Nova</Button>
-        <Button asChild variant="outline" className="h-12 px-2 text-sm"><Link to="/admin/aprovacoes">Aprovações</Link></Button>
-        <Button asChild variant="outline" className="h-12 px-2 text-sm"><Link to="/admin/reservas" search={{ view: "lista", cal: "mes", periodo: "hoje", pagina: 1 }}>Ver hoje</Link></Button>
-      </div>
+      {/* o resumo do mês continua aqui, mas fechado: a tela abre só com o que se faz agora */}
+      <details className="mt-5 rounded-2xl bg-card px-4 shadow-soft">
+        <summary className="flex min-h-12 cursor-pointer select-none items-center justify-between gap-2 text-sm font-semibold"><span><span className="capitalize">{new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", month: "long" })}</span> · resumo do mês</span><ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></summary>
+        <div className="grid grid-cols-3 gap-2 pb-3 sm:gap-4">
+          <Stat icon={CalendarDays} label="Reservas" value={data ? (data.month?.reservas ?? null) : null} />
+          <Stat icon={Users} label="Pessoas" value={data ? (data.month?.pessoas ?? null) : null} />
+          <Stat icon={CheckCircle2} label="Pendentes" value={data ? (data.month?.pendentes ?? null) : null} />
+        </div>
+        {data?.month && data.month.canceladas > 0 && <p className="pb-3 text-xs text-muted-foreground">{data.month.canceladas} {data.month.canceladas === 1 ? "cancelada" : "canceladas"} no mês (não entram nos números acima).</p>}
+      </details>
 
       <section className="mt-6">
-        <h2 className="border-b py-3 text-base font-semibold">Reservas de hoje por horário</h2>
+        <div className="flex items-center justify-between gap-3 border-b py-2">
+          <h2 className="text-base font-semibold">Reservas de hoje por horário</h2>
+          <Button asChild variant="ghost" className="h-11 shrink-0 px-3 text-sm"><Link to="/admin/reservas" search={{ view: "lista", cal: "mes", periodo: "hoje", pagina: 1 }}>Ver todas</Link></Button>
+        </div>
         {err ? <ErrorState message={err} onRetry={refresh} /> : !data ? (
           <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 rounded-xl" />)}</div>
         ) : data.rows.length === 0 ? (

@@ -29,6 +29,13 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
+      "name": "Nova reserva",
+      "short_name": "Nova",
+      "description": "Criar uma reserva agora",
+      "url": "/admin?nova=1&origem=atalho",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
       "name": "Reservas de hoje",
       "short_name": "Reservas",
       "url": "/admin/reservas?origem=atalho",
@@ -38,12 +45,6 @@
       "name": "Alertas",
       "short_name": "Alertas",
       "url": "/admin/alertas?origem=atalho",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "SAC",
-      "short_name": "SAC",
-      "url": "/admin/sac?origem=atalho",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
