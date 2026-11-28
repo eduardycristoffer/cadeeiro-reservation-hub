@@ -9,6 +9,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusBadge } from "@/components/admin/bits";
+import { ConfirmArrivalDialog } from "@/components/admin/ConfirmArrivalDialog";
+import { useSkipArrivalConfirm } from "@/lib/arrival-confirm";
 import { friendlyError, requireSupabase } from "@/lib/supabase";
 import { STATUS_LABEL, formatDateLong, hhmm } from "@/lib/format";
 import { OCCASION_LABEL, ORIGIN_LABEL, SERVICE_LABEL, TRANSITIONS, formatPhoneE164, waLink, type OccasionId, type ReservationStatus, type ServiceId } from "@/lib/reservations";
@@ -37,6 +39,8 @@ export function ReservationDrawer({ id, tick, onClose, onChanged }: { id: string
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [arriveOpen, setArriveOpen] = useState(false);
+  const [skipArrivalAsk, setSkipArrivalAsk] = useSkipArrivalConfirm();
   const isMobile = useIsMobile();
 
   useEffect(() => {
@@ -60,7 +64,7 @@ export function ReservationDrawer({ id, tick, onClose, onChanged }: { id: string
     return () => { cancelled = true; };
   }, [id, tick, retry]);
 
-  useEffect(() => { setCancelMode(false); setNote(""); setNoteOpen(false); }, [id]);
+  useEffect(() => { setCancelMode(false); setNote(""); setNoteOpen(false); setArriveOpen(false); }, [id]);
 
   async function run(key: string, fn: () => PromiseLike<{ error: unknown }>, ok: string) {
     setBusy(key);
@@ -74,6 +78,10 @@ export function ReservationDrawer({ id, tick, onClose, onChanged }: { id: string
     finally { setBusy(null); }
   }
   const sb = () => requireSupabase();
+  const markArrived = () => {
+    if (!r) return Promise.resolve(false);
+    return run("arrived", () => sb().rpc("mark_reservation_arrived", { _reservation_id: r.id }), "Chegada registrada").then((ok) => { setArriveOpen(false); return ok; });
+  };
 
   const changeStatus = (to: ReservationStatus, n?: string) => {
     if (!r) return Promise.resolve(false);
@@ -173,7 +181,7 @@ export function ReservationDrawer({ id, tick, onClose, onChanged }: { id: string
                   {r.status === "pendente" ? (
                     <PendingActions id={r.id} onChanged={() => { onChanged(); onClose(); }} />
                   ) : r.status === "confirmada" && !r.arrived_at ? (
-                    <Button className="h-12 w-full text-base" disabled={!!busy} onClick={() => run("arrived", () => sb().rpc("mark_reservation_arrived", { _reservation_id: r.id }), "Chegada registrada")}>
+                    <Button className="h-12 w-full text-base" disabled={!!busy} onClick={() => (skipArrivalAsk ? void markArrived() : setArriveOpen(true))}>
                       {busy === "arrived" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirmar chegada"}
                     </Button>
                   ) : r.status === "confirmada" ? (
@@ -204,6 +212,13 @@ export function ReservationDrawer({ id, tick, onClose, onChanged }: { id: string
         )}
       </SheetContent>
       <RejectSheet ids={cancelMode && r ? [r.id] : []} refused={false} onClose={() => setCancelMode(false)} onDone={() => { onChanged(); onClose(); }} />
+      <ConfirmArrivalDialog
+        open={arriveOpen && !!r}
+        summary={r ? `${r.customers?.full_name ?? "Cliente"} · ${hhmm(r.reservation_time)} · ${r.party_size} ${r.party_size === 1 ? "pessoa" : "pessoas"}` : undefined}
+        busy={busy === "arrived"}
+        onConfirm={(dontShowAgain) => { if (dontShowAgain) setSkipArrivalAsk(true); void markArrived(); }}
+        onClose={() => setArriveOpen(false)}
+      />
     </Sheet>
   );
 }

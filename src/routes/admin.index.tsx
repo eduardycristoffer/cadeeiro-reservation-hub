@@ -12,6 +12,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/admin/bits";
 import { NewReservationDialog } from "@/components/admin/NewReservationDialog";
 import { ReservationDrawer } from "@/components/admin/ReservationDrawer";
+import { ConfirmArrivalDialog } from "@/components/admin/ConfirmArrivalDialog";
+import { useSkipArrivalConfirm } from "@/lib/arrival-confirm";
 import { friendlyError, requireSupabase } from "@/lib/supabase";
 import { hhmm } from "@/lib/format";
 import { todaySaoPaulo } from "@/lib/reservations";
@@ -75,6 +77,8 @@ function AdminHome() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [arriveRow, setArriveRow] = useState<TodayRow | null>(null);
+  const [skipArrivalAsk, setSkipArrivalAsk] = useSkipArrivalConfirm();
   const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
@@ -93,7 +97,7 @@ function AdminHome() {
       const { error } = await requireSupabase().rpc("mark_reservation_arrived", { _reservation_id: id });
       if (error) throw error;
       toast.success("Chegada registrada"); refresh();
-    } catch (e) { toast.error(friendlyError(e)); } finally { setBusyId(null); }
+    } catch (e) { toast.error(friendlyError(e)); } finally { setBusyId(null); setArriveRow(null); }
   }
 
   return (
@@ -153,7 +157,7 @@ function AdminHome() {
                         <span className="min-w-0 whitespace-normal"><span className="block font-medium">{r.customers?.full_name ?? "Cliente"}</span><span className="block text-xs text-muted-foreground">{r.party_size} pessoas · {r.units?.name}</span></span>
                         <StatusBadge status={r.status} />
                       </Button>
-                      {!queued.has(r.id) && r.status === "pendente" ? <PendingActions id={r.id} onChanged={refresh} size="default" className="mt-2" /> : r.status === "confirmada" ? <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2"><Button className="h-11" disabled={busyId === r.id || !!r.arrived_at} onClick={() => arrival(r.id)}>{r.arrived_at ? "Já chegou" : "Chegou"}</Button><Button variant="ghost" className="h-11 px-4 text-destructive" onClick={() => setCancelId(r.id)}>Cancelar</Button></div> : null}
+                      {!queued.has(r.id) && r.status === "pendente" ? <PendingActions id={r.id} onChanged={refresh} size="default" className="mt-2" /> : r.status === "confirmada" ? <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2"><Button className="h-11" disabled={busyId === r.id || !!r.arrived_at} onClick={() => (skipArrivalAsk ? void arrival(r.id) : setArriveRow(r))}>{r.arrived_at ? "Já chegou" : "Chegou"}</Button><Button variant="ghost" className="h-11 px-4 text-destructive" onClick={() => setCancelId(r.id)}>Cancelar</Button></div> : null}
                     </li>
                   ))}
                 </ul>
@@ -164,6 +168,13 @@ function AdminHome() {
       </section>
 
       <ReservationDrawer id={openId} tick={tick} onClose={() => setOpenId(null)} onChanged={refresh} />
+      <ConfirmArrivalDialog
+        open={!!arriveRow}
+        summary={arriveRow ? `${arriveRow.customers?.full_name ?? "Cliente"} · ${hhmm(arriveRow.reservation_time)} · ${arriveRow.party_size} ${arriveRow.party_size === 1 ? "pessoa" : "pessoas"}` : undefined}
+        busy={!!arriveRow && busyId === arriveRow.id}
+        onConfirm={(dontShowAgain) => { if (dontShowAgain) setSkipArrivalAsk(true); if (arriveRow) void arrival(arriveRow.id); }}
+        onClose={() => setArriveRow(null)}
+      />
       <RejectSheet ids={cancelId ? [cancelId] : []} refused={false} onClose={() => setCancelId(null)} onDone={refresh} />
       <NewReservationDialog open={creating} units={units} onClose={() => setCreating(false)} onCreated={(id) => { refresh(); setOpenId(id); }} />
     </div>
