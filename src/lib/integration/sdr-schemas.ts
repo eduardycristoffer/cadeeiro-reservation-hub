@@ -9,7 +9,7 @@ export const CLASSIFICATIONS = [
   "interesse_reserva", "reserva_realizada", "consulta_reserva", "alteracao_reserva", "cancelamento",
   "sac_reclamacao", "elogio", "sugestao", "duvida_geral", "outros", "atendimento_humano",
 ] as const;
-export const SAC_CATEGORIES = ["reclamacao", "elogio", "sugestao", "duvida", "problema_reserva", "atendimento", "outros"] as const;
+export const SAC_CATEGORIES = ["reclamacao", "elogio", "sugestao", "duvida", "problema_reserva", "atendimento", "outros", "vaga_emprego"] as const;
 export const SAC_PRIORITIES = ["baixa", "media", "alta", "urgente"] as const;
 
 export const SERVICE_IDS = ["rodizio_carnes", "rodizio_pizza", "almoco_quilo", "almoco_executivo"] as const;

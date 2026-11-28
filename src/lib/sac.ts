@@ -17,7 +17,7 @@ export const COMPLAINT_TYPES: Record<string, string> = {
 };
 // categorias antigas (SDR) também aparecem com nome legível
 const LEGACY: Record<string, string> = {
-  reclamacao: "Reclamação", elogio: "Elogio", sugestao: "Sugestão", duvida: "Dúvida", problema_reserva: "Reserva", atendimento: "Atendimento", outros: "Outro",
+  reclamacao: "Reclamação", elogio: "Elogio", sugestao: "Sugestão", duvida: "Dúvida", problema_reserva: "Reserva", atendimento: "Atendimento", outros: "Outro", vaga_emprego: "Vaga de emprego",
 };
 export const typeLabel = (t: string | null | undefined, category?: string | null) =>
   (t && COMPLAINT_TYPES[t]) || (category && LEGACY[category]) || (t ? LEGACY[t] ?? t : "—");
