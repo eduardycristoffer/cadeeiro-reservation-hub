@@ -1,9 +1,11 @@
--- 025 · Reserva sempre confirmada, em qualquer quantidade de pessoas
--- Antes: grupo grande (acima de units.large_group_threshold) ficava "pendente" no SDR e no site, e alterar uma reserva
--- confirmada para um grupo grande a devolvia para "pendente".
--- Agora: se a unidade confirma automaticamente (units.auto_confirm), toda reserva do SDR e do site já nasce confirmada,
--- e alterar pelo WhatsApp mantém o status. A marca is_large_group continua existindo (etiqueta, relatório) e o admin
--- continua sendo avisado: o alerta "grupo_grande" agora também dispara quando a reserva já nasce confirmada (só informação).
+-- 025 · Toda reserva do cliente (SDR e site) nasce PENDENTE; só operador ou admin aprova
+-- Regra do dono: nenhuma reserva vem confirmada sozinha, de nenhum tamanho de grupo.
+-- Como: units.auto_confirm = false nas duas unidades (o padrão da coluna já é false) e as funções voltam à lógica
+-- "confirma sozinha só se auto_confirm ligado e não for grupo grande".
+-- Mudança extra: se o cliente altera pelo WhatsApp uma reserva que já estava confirmada, ela volta para pendente
+-- (a menos que a unidade confirme automaticamente e não seja grupo grande), para a equipe aprovar de novo.
+-- Reserva criada pela equipe no painel continua confirmada (já é uma decisão de operador/admin).
+-- Substitui uma versão anterior desta migração ("reserva sempre confirmada"), aplicada e desfeita em 2026-11-28.
 -- Já aplicada em produção em 2026-11-28; este arquivo só registra o que está no banco.
 
 create or replace function public.sdr_create_reservation(_unit_id uuid, _date date, _time time without time zone, _party_size integer, _full_name text, _phone text, _notes text default null::text, _whatsapp_opt_in boolean default true, _conversation_external_id text default null::text, _contact_external_id text default null::text, _service text default null::text, _occasion text default null::text, _celebrant_name text default null::text)
@@ -38,9 +40,8 @@ begin
   select s.available into v_ok from public.get_unit_slots(_unit_id, _date, _party_size) s where s.slot_time = _time;
   if v_ok is distinct from true then raise exception 'SLOT_UNAVAILABLE'; end if;
 
-  -- grupo grande continua marcado (alertas ao admin), mas a reserva é sempre confirmada quando a unidade confirma automaticamente
   v_large := _party_size > u.large_group_threshold;
-  v_status := case when u.auto_confirm then 'confirmada' else 'pendente' end;
+  v_status := case when u.auto_confirm and not v_large then 'confirmada' else 'pendente' end;
 
   insert into public.customers as c (organization_id, full_name, phone_e164, whatsapp_opt_in)
   values (u.organization_id, v_name, v_phone, coalesce(_whatsapp_opt_in, true))
@@ -138,9 +139,8 @@ begin
   select s.available into v_ok from public.get_unit_slots(_unit_id, _date, _party_size) s where s.slot_time = _time;
   if v_ok is distinct from true then raise exception 'SLOT_UNAVAILABLE'; end if;
 
-  -- grupo grande continua marcado (alertas ao admin), mas a reserva é sempre confirmada quando a unidade confirma automaticamente
   v_large := _party_size > u.large_group_threshold;
-  v_status := case when u.auto_confirm then 'confirmada' else 'pendente' end;
+  v_status := case when u.auto_confirm and not v_large then 'confirmada' else 'pendente' end;
 
   insert into public.customers as c (organization_id, full_name, phone_e164, whatsapp_opt_in)
   values (u.organization_id, v_name, v_phone, coalesce(_whatsapp_opt_in,false))
@@ -219,9 +219,9 @@ begin
 
   if not exists (select 1 from public.get_unit_slots(r.unit_id, nd, 1) s where s.slot_time = nt) then raise exception 'SLOT_UNAVAILABLE'; end if;
 
-  -- grupo grande continua marcado (alertas ao admin), mas alterar a reserva não a devolve para pendente
+  -- alteração feita pelo cliente volta para análise da equipe, a não ser que a unidade confirme automaticamente (e não seja grupo grande)
   v_large := np > u.large_group_threshold;
-  v_status := r.status;
+  v_status := case when r.status = 'confirmada' and (v_large or not u.auto_confirm) then 'pendente' else r.status end;
 
   perform set_config('app.status_note', 'Alterada pelo cliente via WhatsApp (SDR)', true);
   update public.reservations
@@ -238,31 +238,29 @@ begin
     'date', nd, 'time', to_char(nt,'HH24:MI'), 'party_size', np, 'is_large_group', v_large);
 end $function$;
 
--- Aviso ao admin: reserva pendente pede aprovação; grupo grande avisa sempre (já confirmado = só informação).
+-- Aviso ao admin: reserva pendente pede aprovação (grupo grande tem aviso próprio).
 create or replace function public.trg_notify_reservation_new()
  returns trigger
  language plpgsql
  security definer
  set search_path to 'public'
 as $function$
-declare un text; cn text; v_pend boolean;
+declare un text; cn text;
 begin
-  -- só reservas do cliente (SDR/site). Pendente avisa para aprovar; grupo grande avisa sempre (confirmado = só informação).
-  if auth.uid() is not null then return new; end if;
-  v_pend := new.status = 'pendente';
-  if not v_pend and not coalesce(new.is_large_group, false) then return new; end if;
+  if auth.uid() is not null or new.status <> 'pendente' then return new; end if;
   begin
     select name into un from public.units where id = new.unit_id;
     select initcap(split_part(btrim(c.full_name), ' ', 1)) into cn from public.customers c where c.id = new.customer_id;
     perform public._notify(
       case when new.is_large_group then 'grupo_grande' else 'reserva_pendente' end, new.unit_id,
       case when new.is_large_group then 'atencao' else 'info' end,
-      case when new.is_large_group and v_pend then 'Grupo grande para aprovar'
-           when new.is_large_group then 'Grupo grande confirmado'
-           else 'Nova reserva para aprovar' end,
+      case when new.is_large_group then 'Grupo grande para aprovar' else 'Nova reserva para aprovar' end,
       concat_ws(' · ', cn, new.party_size::text || ' pessoas', to_char(new.reservation_date, 'DD/MM') || ' às ' || to_char(new.reservation_time, 'HH24:MI'), un),
-      case when v_pend then '/admin/aprovacoes' else '/admin/reservas' end, new.id);
+      '/admin/aprovacoes', new.id);
   exception when others then null;
   end;
   return new;
 end $function$;
+
+-- Nenhuma unidade confirma sozinha: toda reserva do SDR e do site nasce pendente e só operador ou admin aprova.
+update public.units set auto_confirm = false;
