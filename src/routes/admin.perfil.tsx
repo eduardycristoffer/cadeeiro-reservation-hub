@@ -11,6 +11,7 @@ import { maskBrPhone } from "@/lib/format";
 import { useScope } from "@/lib/scope-context";
 import { ROLE_LABEL } from "@/lib/audit";
 import { signOutLogged, useAuth } from "@/lib/auth";
+import { useSkipArrivalConfirm } from "@/lib/arrival-confirm";
 import { friendlyError, requireSupabase } from "@/lib/supabase";
 import { formatPhoneE164 } from "@/lib/reservations";
 import { TwoFactorCard } from "@/components/admin/TwoFactorCard";
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/admin/perfil")({
 
 function Perfil() {
   const { user, roles, fullName, reload } = useAuth();
+  const [skipArrivalAsk, setSkipArrivalAsk] = useSkipArrivalConfirm();
   const [name, setName] = useState(fullName ?? "");
   const [savingName, setSavingName] = useState(false);
   const [cur, setCur] = useState("");
@@ -126,6 +128,14 @@ function Perfil() {
           ))}
         </section>
       )}
+
+      <section aria-labelledby="pf-arrival" className="mt-4 rounded-3xl bg-card p-5 shadow-soft">
+        <h2 id="pf-arrival" className="font-semibold">Chegada do cliente</h2>
+        <div className="flex items-center justify-between gap-4 pt-3">
+          <Label htmlFor="pf-arrival-ask" className="min-w-0 flex-1 text-sm"><span className="block font-medium">Avisar antes de marcar a chegada</span><span className="block text-xs font-normal text-muted-foreground">Pergunta se o cliente realmente chegou, para evitar toque sem querer. Vale só para você, neste aparelho.</span></Label>
+          <Switch id="pf-arrival-ask" checked={!skipArrivalAsk} onCheckedChange={(v) => setSkipArrivalAsk(!v)} />
+        </div>
+      </section>
 
       <form onSubmit={savePw} className="mt-4 space-y-3 rounded-3xl bg-card p-5 shadow-soft">
         <h2 className="font-semibold">Trocar senha</h2>
