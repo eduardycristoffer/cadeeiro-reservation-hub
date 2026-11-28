@@ -103,7 +103,7 @@ export function renderResetEmail(i: { name: string; link: string }): Mail {
 
 export const ALERT_KINDS = [
   { id: "reserva_pendente", label: "Reserva nova para aprovar", hint: "Cliente reservou pelo site ou WhatsApp." },
-  { id: "grupo_grande", label: "Grupo grande", hint: "Só admins — precisa de aprovação de um admin." },
+  { id: "grupo_grande", label: "Grupo grande", hint: "Só admins — aviso de reserva grande, já confirmada." },
   { id: "reserva_cancelada", label: "Cancelamento do cliente", hint: "Com o motivo que o cliente deu." },
   { id: "sac_novo", label: "Novo atendimento no SAC", hint: "Reclamação, dúvida ou cliente pediu atendente." },
   { id: "lead_whatsapp", label: "Lead no WhatsApp", hint: "Alguém chamou pelo botão do site. Costuma ser frequente." },

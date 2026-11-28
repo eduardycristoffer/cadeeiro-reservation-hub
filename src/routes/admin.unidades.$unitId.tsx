@@ -81,12 +81,12 @@ function UnitDetail() {
           <L label="URL da foto"><Input value={unit.photo_url ?? ""} placeholder="https://…" onChange={(e) => set("photo_url", e.target.value || null)} className="rounded-xl" /></L>
           <L label="Antecedência mínima (min)"><Input type="number" inputMode="numeric" value={unit.min_advance_minutes} onChange={(e) => set("min_advance_minutes", Number(e.target.value))} className="rounded-xl" /></L>
           <L label="Reservas até quantos dias à frente"><Input type="number" inputMode="numeric" value={unit.max_advance_days} onChange={(e) => set("max_advance_days", Number(e.target.value))} className="rounded-xl" /></L>
-          <L label="Grupo grande acima de (pessoas)"><Input type="number" inputMode="numeric" value={unit.large_group_threshold} onChange={(e) => set("large_group_threshold", Number(e.target.value))} className="rounded-xl" /><span className="mt-1 block text-xs text-muted-foreground">Grupo grande acima de {unit.large_group_threshold} pessoas precisa de aprovação.</span></L>
+          <L label="Grupo grande acima de (pessoas)"><Input type="number" inputMode="numeric" value={unit.large_group_threshold} onChange={(e) => set("large_group_threshold", Number(e.target.value))} className="rounded-xl" /><span className="mt-1 block text-xs text-muted-foreground">Acima de {unit.large_group_threshold} pessoas a reserva é marcada como grupo grande e os admins são avisados. Ela continua sendo confirmada normalmente.</span></L>
         </div>
         <div className="mt-5 space-y-3">
           <Toggle label="Unidade ativa" checked={unit.is_active} onChange={(v) => set("is_active", v)} />
           <Toggle label="Aceita reservas online" checked={unit.accepts_online_reservations} onChange={(v) => set("accepts_online_reservations", v)} />
-          <Toggle label="Confirmar automaticamente quando houver vaga (grupos grandes sempre ficam pendentes)" checked={unit.auto_confirm} onChange={(v) => set("auto_confirm", v)} />
+          <Toggle label="Confirmar automaticamente quando houver vaga (vale para qualquer quantidade de pessoas)" checked={unit.auto_confirm} onChange={(v) => set("auto_confirm", v)} />
         </div>
         <div className="mt-6 flex items-center gap-4">
           <Button onClick={saveUnit}>Salvar</Button>
