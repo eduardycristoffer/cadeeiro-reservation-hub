@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { scopedUnits } from "@/lib/scope";
 import { useScope } from "@/lib/scope-context";
+import { UnitFocusTag } from "@/components/admin/UnitFocusTag";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarX, ChevronLeft, ChevronRight, Loader2, Plus, Search, SlidersHorizontal, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -180,6 +181,7 @@ function Reservas() {
       <div className="grid min-w-0 gap-3 sm:flex sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-4xl font-semibold">Reservas</h1>
+          <UnitFocusTag className="mt-1" />
         </div>
         <div className="flex flex-wrap gap-2">
           <div className="flex rounded-full bg-surface p-1 text-sm">

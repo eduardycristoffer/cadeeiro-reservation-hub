@@ -5,6 +5,8 @@ import { CalendarDays, CheckCircle2, ChevronRight, Clock, Plus, Users } from "lu
 import { toast } from "sonner";
 import { PendingActions, RejectSheet } from "@/components/admin/approvals";
 import { useAuth } from "@/lib/auth";
+import { useScope } from "@/lib/scope-context";
+import { UnitFocusTag } from "@/components/admin/UnitFocusTag";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, StatusBadge } from "@/components/admin/bits";
@@ -65,6 +67,7 @@ async function load(): Promise<Data> {
 
 function AdminHome() {
   const { roles } = useAuth();
+  const { unitId: focusUnit } = useScope();
   const pending = usePendingCount();
   const queued = useQueued();
   const [tick, setTick] = useState(0);
@@ -76,7 +79,7 @@ function AdminHome() {
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
   // mostra o último resultado na hora ao voltar para "Hoje" e atualiza por trás
-  const { data, error } = useSwr<Data>(`hoje:${todaySaoPaulo()}`, load, [tick, pending]);
+  const { data, error } = useSwr<Data>(`hoje:${todaySaoPaulo()}:${focusUnit ?? "todas"}`, load, [tick, pending]);
   const err = error ? friendlyError(error) : null;
   useEffect(() => { scopedUnits("id,name").order("sort_order").order("name").then(({ data }) => setUnits((data ?? []) as { id: string; name: string }[])); }, []);
 
@@ -97,6 +100,7 @@ function AdminHome() {
     <div className="fade-up">
       <p className="text-sm text-muted-foreground">{roles.map((r) => ROLE_LABEL[r]).join(" · ")}</p>
       <h1 className="mt-1 text-4xl font-semibold">Hoje</h1>
+      <UnitFocusTag className="mt-1" />
       <p className="cap1 text-sm text-muted-foreground">{new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}</p>
 
       <Button className="mt-5 h-14 w-full text-lg" onClick={() => setCreating(true)}><Plus className="h-5 w-5" /> Nova reserva</Button>

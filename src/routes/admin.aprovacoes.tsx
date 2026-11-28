@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, ListSkeleton } from "@/components/admin/bits";
 import { PendingActions, approve, useCanManage } from "@/components/admin/approvals";
 import { friendlyError, requireSupabase } from "@/lib/supabase";
 import { getFocusUnit } from "@/lib/scope";
+import { UnitFocusTag } from "@/components/admin/UnitFocusTag";
 import { fromIsoDate, hhmm, toIsoDate } from "@/lib/format";
 import { OCCASION_LABEL, SERVICE_LABEL, formatPhoneE164, waLink, type OccasionId, type ServiceId } from "@/lib/reservations";
 import { sortPending, useQueued } from "@/lib/approvals";
@@ -74,6 +75,7 @@ function Aprovacoes() {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
         <div className="min-w-0">
           <h1 className="text-4xl font-semibold">Aprovações</h1>
+          <UnitFocusTag className="mt-1" />
           <p className="mt-1 text-sm text-muted-foreground">{rows ? `${visible.length} aguardando` : "Carregando…"}</p>
         </div>
         {/* aprovar em lote é coisa de admin; o operador aprova uma por vez, com um toque */}

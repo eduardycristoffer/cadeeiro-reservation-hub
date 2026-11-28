@@ -44,7 +44,7 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
         next = { isSuper: roles.includes("super_admin"), role: roles[0] ?? null, orgId: null, orgName: "", orgs: [], units, defaultUnitId: units.length === 1 ? (units[0]?.id ?? null) : null };
       }
       if (!alive) return;
-      const f = validFocus(readSavedFocus(), next);
+      const f = validFocus(readSavedFocus(uid), next);
       setFocusUnitValue(f);
       setUnitId(f);
       setActiveScope(next);
@@ -60,14 +60,14 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.rpc("platform_switch_organization" as never, { _org: orgId } as never);
     if (error) throw error;
     // outra loja, outras unidades: volta a ver todas
-    setFocusUnitValue(null); setUnitId(null); saveFocus(null);
+    setFocusUnitValue(null); setUnitId(null); saveFocus(uid, null);
     setEpoch((n) => n + 1);
     setTick((n) => n + 1);
-  }, []);
+  }, [uid]);
   const setUnit = useCallback((id: string | null) => {
-    setFocusUnitValue(id); setUnitId(id); saveFocus(id);
+    setFocusUnitValue(id); setUnitId(id); saveFocus(uid, id);
     setEpoch((n) => n + 1); // as telas buscam tudo de novo já filtrado
-  }, []);
+  }, [uid]);
   const createOrg = useCallback(async (name: string) => {
     if (!supabase) return "";
     const { data, error } = await supabase.rpc("platform_create_organization" as never, { _name: name } as never);

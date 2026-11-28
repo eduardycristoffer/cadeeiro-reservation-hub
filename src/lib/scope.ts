@@ -49,15 +49,15 @@ export function setActiveScope(s: ScopeData | null) { active = s; }
 export function getActiveScope(): ScopeData | null { return active; }
 
 // Unidade em foco: "só Goiânia", "só Anápolis" ou nenhuma (todas). Vale para Início, Aprovações, Reservas e Nova reserva.
-const FOCUS_KEY = "candeeiro.unidade";
+const focusKey = (uid: string | null) => `candeeiro.unidade.${uid ?? "anon"}`;
 let focus: string | null = null;
 export function getFocusUnit(): string | null { return focus; }
 export function setFocusUnitValue(id: string | null) { focus = id; }
-export function readSavedFocus(): string | null {
-  try { return typeof localStorage === "undefined" ? null : localStorage.getItem(FOCUS_KEY); } catch { return null; }
+export function readSavedFocus(uid: string | null): string | null {
+  try { return typeof localStorage === "undefined" ? null : localStorage.getItem(focusKey(uid)); } catch { return null; }
 }
-export function saveFocus(id: string | null) {
-  try { if (typeof localStorage === "undefined") return; if (id) localStorage.setItem(FOCUS_KEY, id); else localStorage.removeItem(FOCUS_KEY); } catch { /* sem armazenamento: vale só nesta sessão */ }
+export function saveFocus(uid: string | null, id: string | null) {
+  try { if (typeof localStorage === "undefined") return; if (id) localStorage.setItem(focusKey(uid), id); else localStorage.removeItem(focusKey(uid)); } catch { /* sem armazenamento: vale só nesta sessão */ }
 }
 /** Foco só vale se a unidade ainda existe na loja em uso e a pessoa tem mais de uma. */
 export function validFocus(id: string | null, scope: ScopeData | null): string | null {
