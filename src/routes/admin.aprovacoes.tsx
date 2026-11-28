@@ -73,7 +73,8 @@ function Aprovacoes() {
           <h1 className="text-4xl font-semibold">Aprovações</h1>
           <p className="mt-1 text-sm text-muted-foreground">{rows ? `${visible.length} aguardando` : "Carregando…"}</p>
         </div>
-        {approvable.length > 1 && (
+        {/* aprovar em lote é coisa de admin; o operador aprova uma por vez, com um toque */}
+        {canManage && approvable.length > 1 && (
           <Button variant="success" className="h-11" onClick={() => bulk(selected.length ? selected : approvable.map((r) => r.id))}>
             <CheckCheck className="h-4 w-4" /> {selected.length ? `Aprovar ${selected.length}` : "Aprovar todas"}
           </Button>
@@ -91,7 +92,7 @@ function Aprovacoes() {
             return (
               <li key={r.id} className="min-w-0 rounded-3xl bg-card p-4 shadow-soft sm:p-5">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
-                  {can && approvable.length > 1 ? (
+                  {canManage && can && approvable.length > 1 ? (
                     <Checkbox className="mt-1 h-6 w-6" checked={sel.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label={`Selecionar ${r.customers?.full_name ?? "reserva"}`} />
                   ) : <span className="w-0" />}
                   <div className="min-w-0">
