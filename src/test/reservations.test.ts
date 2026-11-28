@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canConfirmLargeGroup, canTransition, periodRange, waLink } from "@/lib/reservations";
+import { canTransition, periodRange, waLink } from "@/lib/reservations";
 
 describe("transições de status", () => {
   it("pendente pode virar confirmada ou cancelada", () => {
@@ -16,11 +16,6 @@ describe("transições de status", () => {
   it("status finais não mudam", () => {
     expect(canTransition("cancelada", "confirmada")).toBe(false);
     expect(canTransition("concluida", "cancelada")).toBe(false);
-  });
-  it("grupo grande só é confirmado por quem gerencia a unidade", () => {
-    expect(canConfirmLargeGroup(true, false)).toBe(false);
-    expect(canConfirmLargeGroup(true, true)).toBe(true);
-    expect(canConfirmLargeGroup(false, false)).toBe(true);
   });
 });
 

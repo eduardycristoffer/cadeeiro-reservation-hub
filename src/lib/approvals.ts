@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { requireSupabase } from "@/lib/supabase";
+import { getFocusUnit } from "@/lib/scope";
+import { useScope } from "@/lib/scope-context";
 import { toIsoDate } from "@/lib/format";
 
 export const UNDO_MS = 8000;
@@ -70,18 +72,23 @@ if (typeof window !== "undefined") {
 
 /** Contador de pendências (hoje em diante), atualizado em tempo real. */
 export function usePendingCount(): number | null {
+  const { epoch } = useScope(); // trocou de loja ou de unidade: conta de novo
   const [n, setN] = useState<number | null>(null);
   useEffect(() => {
     const sb = requireSupabase();
     let alive = true;
-    const load = () => sb.from("reservations").select("id", { count: "exact", head: true })
-      .eq("status", "pendente").gte("reservation_date", toIsoDate(new Date()))
-      .then(({ count }) => { if (alive) setN(count ?? 0); });
+    const load = () => {
+      let q = sb.from("reservations").select("id", { count: "exact", head: true })
+        .eq("status", "pendente").gte("reservation_date", toIsoDate(new Date()));
+      const unit = getFocusUnit();
+      if (unit) q = q.eq("unit_id", unit);
+      return q.then(({ count }) => { if (alive) setN(count ?? 0); });
+    };
     load();
     const ch = sb.channel(`pend-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "reservations" }, () => { load(); })
       .subscribe();
     return () => { alive = false; sb.removeChannel(ch); };
-  }, []);
+  }, [epoch]);
   return n;
 }

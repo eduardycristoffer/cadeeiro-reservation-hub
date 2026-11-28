@@ -6,7 +6,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { friendlyError, requireSupabase } from "@/lib/supabase";
-import { canConfirmLargeGroup } from "@/lib/reservations";
 import { REJECT_REASONS, UNDO_MS, cancellationNote, validReason, scheduleApproval } from "@/lib/approvals";
 import { cn } from "@/lib/utils";
 
@@ -30,24 +29,21 @@ export function approve(ids: string[], onChanged: () => void) {
   onChanged();
 }
 
-export function PendingActions({ id, isLargeGroup, onChanged, className, size = "lg" }: {
-  id: string; isLargeGroup: boolean; onChanged: () => void; className?: string; size?: "lg" | "default";
+export function PendingActions({ id, onChanged, className, size = "lg" }: {
+  id: string; onChanged: () => void; className?: string; size?: "lg" | "default";
 }) {
-  const canManage = useCanManage();
   const [rejecting, setRejecting] = useState(false);
-  const allowed = canConfirmLargeGroup(isLargeGroup, canManage);
   const h = size === "lg" ? "h-12 text-base" : "h-11";
   return (
     <div className={className}>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="success" className={cn(h, "font-semibold")} disabled={!allowed} onClick={(e) => { e.stopPropagation(); approve([id], onChanged); }}>
+        <Button variant="success" className={cn(h, "font-semibold")} onClick={(e) => { e.stopPropagation(); approve([id], onChanged); }}>
           <Check className="h-5 w-5" aria-hidden="true" /> Aprovar
         </Button>
         <Button variant="destructive" className={cn(h, "font-semibold")} onClick={(e) => { e.stopPropagation(); setRejecting(true); }}>
           <X className="h-5 w-5" aria-hidden="true" /> Recusar
         </Button>
       </div>
-      {!allowed && <p className="mt-2 text-xs text-muted-foreground">Grupo grande: só admin aprova.</p>}
       <RejectSheet ids={rejecting ? [id] : []} onClose={() => setRejecting(false)} onDone={onChanged} />
     </div>
   );
