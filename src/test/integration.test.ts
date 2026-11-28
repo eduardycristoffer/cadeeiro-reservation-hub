@@ -116,7 +116,7 @@ describe("mensagem_sugerida", () => {
   it("confirmada diz que está confirmada", () => {
     expect(claimsConfirmed(reservationMessage({ ...r, status: "confirmada" }))).toBe(true);
   });
-  it("alteração que voltou a pendente não promete confirmação", () => {
+  it("alteração de grupo grande que voltou a pendente não promete confirmação", () => {
     expect(claimsConfirmed(reservationUpdateMessage({ ...r, status: "pendente", previous_status: "confirmada" }))).toBe(false);
   });
   it("SAC e atendimento humano não prometem prazo nem solução", () => {
