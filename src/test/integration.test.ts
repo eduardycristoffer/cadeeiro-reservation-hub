@@ -14,6 +14,17 @@ describe("telefone", () => {
     expect(normalizeBrPhone("(11) 98765-4321")).toBe("5511987654321");
     expect(normalizeBrPhone("+55 11 3456-7890")).toBe("551134567890");
     expect(normalizeBrPhone("12345")).toBeNull();
+    expect(normalizeBrPhone("556299989010")).toBe("5562999989010");
+    expect(normalizeBrPhone("5562999989010")).toBe("5562999989010");
+    expect(normalizeBrPhone("(62) 99998-9010")).toBe("5562999989010");
+    expect(normalizeBrPhone("062 99998-9010")).toBe("5562999989010");
+    expect(normalizeBrPhone("6299989010")).toBe("5562999989010");
+    expect(normalizeBrPhone("+55 47 9232-1069")).toBe("5547992321069");
+    expect(normalizeBrPhone("(62) 3314-0256")).toBe("556233140256");
+    expect(normalizeBrPhone("556233140256")).toBe("556233140256");
+    expect(normalizeBrPhone("123")).toBeNull();
+    expect(normalizeBrPhone("")).toBeNull();
+    expect(normalizeBrPhone(null)).toBeNull();
   });
   it("extrai do identifier do WhatsApp quando não há phone_number", () => {
     expect(extractChatwootPhone({ identifier: "5511987654321@s.whatsapp.net" })).toBe("5511987654321");

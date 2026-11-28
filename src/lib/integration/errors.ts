@@ -6,7 +6,7 @@ export const API_ERRORS: Record<string, { status: number; message: string }> = {
   FORBIDDEN_SCOPE: { status: 403, message: "Esta chave de API não tem permissão para esta operação." },
   RATE_LIMITED: { status: 429, message: "Muitas requisições em pouco tempo. Aguarde alguns minutos e tente de novo." },
   VALIDATION_ERROR: { status: 422, message: "Alguns dados enviados estão incompletos ou em formato inválido." },
-  INVALID_PHONE: { status: 422, message: "Não consegui validar o telefone. Peça o número com DDD." },
+  INVALID_PHONE: { status: 422, message: "Telefone não aceito pelo sistema (falha técnica, não do cliente). Não peça o telefone de novo ao cliente: encaminhe para a equipe." },
   INVALID_NAME: { status: 422, message: "Preciso do nome completo do cliente." },
   INVALID_PARTY_SIZE: { status: 422, message: "Quantidade de pessoas inválida." },
   NOTES_TOO_LONG: { status: 422, message: "O texto enviado é longo demais (máximo de 500 caracteres)." },

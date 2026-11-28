@@ -92,6 +92,13 @@
       "when": 1794531262303,
       "tag": "0012_cidades_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795897517143,
+      "tag": "0013_telefone_whatsapp_sem_nono_digito",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,9 @@
 /** Espelha public.normalize_br_phone: devolve "55DDDNUMERO" ou null. */
 export function normalizeBrPhone(raw: string | null | undefined): string | null {
   let d = String(raw ?? "").replace(/\D/g, "");
+  d = d.replace(/^0+/, "");
   if (d.length === 10 || d.length === 11) d = `55${d}`;
+  if (/^55[1-9][0-9]9[0-9]{7}$/.test(d)) d = `${d.slice(0, 4)}9${d.slice(4)}`;
   return /^55[1-9][0-9](9[0-9]{8}|[2-8][0-9]{7})$/.test(d) ? d : null;
 }
 
