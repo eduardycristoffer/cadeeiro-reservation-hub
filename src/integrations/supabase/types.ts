@@ -4140,6 +4140,7 @@ export type Database = {
         | "problema_reserva"
         | "atendimento"
         | "outros"
+        | "vaga_emprego"
       sac_priority: "baixa" | "media" | "alta" | "urgente"
       sac_status:
         | "aberto"
@@ -4325,6 +4326,7 @@ export const Constants = {
         "problema_reserva",
         "atendimento",
         "outros",
+        "vaga_emprego",
       ],
       sac_priority: ["baixa", "media", "alta", "urgente"],
       sac_status: [
