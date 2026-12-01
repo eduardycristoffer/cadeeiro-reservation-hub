@@ -32,6 +32,12 @@ n8n "CRM envios" (a cada 3 min): pede /crm/sends/due → entrega follow-up, reav
   nasce **pendente** e o atendente diz isso (nunca "confirmada").
 - Reclamação/elogio/sugestão: acolhe, registra no SAC (prioridade conforme gravidade), etiqueta `sac-aberto`, nota
   privada e, nas reclamações, encaminha para a equipe (`atendimento-humano`) e o bot fica quieto na conversa.
+- Vaga de emprego: quem pergunta por vaga ou quer deixar currículo recebe o pedido de currículo (arquivo, foto ou texto com
+  nome, função e disponibilidade). Ao receber, o atendente registra no SAC com a categoria `vaga_emprego` (prioridade
+  baixa, sem encaminhar para atendente), etiqueta `vaga-emprego` e agradece citando o protocolo, **sem prometer vaga,
+  entrevista nem prazo**. Esses registros ficam na aba **SAC > Vagas de emprego** do painel e não entram nos contadores,
+  prazos (SLA) e relatórios de chamados. Enquanto a migração 027/028 não estiver aplicada, a API recusa a categoria e o
+  atendente registra como `outros` com o assunto "Vaga de emprego: …".
 - Delivery: só nas unidades com delivery ligado (Painel > Unidades > Atendente de WhatsApp). Registra o pedido e a equipe
   acompanha em Painel > Delivery.
 - Pessoa assumiu (respondeu na conversa, pelo painel do CRM **ou direto pelo celular** da linha): o bot pausa por 12 h

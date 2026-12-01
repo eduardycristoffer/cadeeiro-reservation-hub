@@ -20,14 +20,19 @@ export const Route = createFileRoute("/admin/sac")({
 });
 
 type Ticket = { id: string; protocol: string; unit_id: string | null; unit_name: string | null; status: SacStatus; category: string; complaint_type: string | null; priority: SacPriority; subject: string; origin: string | null; opened_at: string; due_at: string; resolved_at: string | null; assigned_to: string | null; assignee_name: string | null; customer_name: string | null; customer_phone: string | null; sla_state: string; reopened_count: number; total: number };
-type Stats = { opened_today: number; open: number; overdue: number; avg_first_response_h: number | null; avg_resolution_h: number | null; top_types: { k: string; n: number }[]; recurrent_customers: number };
+type Stats = { opened_today: number; open: number; overdue: number; avg_first_response_h: number | null; avg_resolution_h: number | null; top_types: { k: string; n: number }[]; recurrent_customers: number; vagas_novas?: number; vagas_abertas?: number; vagas_hoje?: number; vagas_7d?: number; vagas_total?: number };
+type Aba = "chamados" | "vagas";
 type F = { unit: string; type: string; priority: string; assignee: string; origin: string; from: string; to: string; overdue: boolean };
 const EMPTY: F = { unit: "", type: "", priority: "", assignee: "", origin: "", from: "", to: "", overdue: false };
+// aba de vagas de emprego: mesmos status, com nomes que fazem sentido para currículos
+const VAGA_STATUS: Record<SacStatus, string> = { aberto: "Novos", em_andamento: "Em análise", aguardando_cliente: "Aguardando candidato", resolvido: "Concluídos", encerrado: "Arquivados" };
 const waLink = (p: string) => `https://wa.me/${p.replace(/\D/g, "")}`;
 
 function Sac() {
   const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; full_name: string }[]>([]);
+  const [aba, setAba] = useState<Aba>("chamados");
+  const vagas = aba === "vagas";
   const [f, setF] = useState<F>(EMPTY);
   const [q, setQ] = useState("");
   const [qa, setQa] = useState("");
@@ -56,8 +61,9 @@ function Sac() {
     setErr(null);
     Promise.all([
       sb.rpc("sac_list", {
-        _unit: f.unit || null, _type: f.type || null, _priority: (f.priority || null) as SacPriority | null, _assignee: f.assignee || null,
-        _origin: f.origin || null, _from: f.from || null, _to: f.to || null, _overdue: f.overdue, _q: qa || null, _limit: 200,
+        _unit: f.unit || null, _type: vagas ? null : f.type || null, _priority: (vagas ? null : f.priority || null) as SacPriority | null, _assignee: f.assignee || null,
+        _origin: vagas ? null : f.origin || null, _from: f.from || null, _to: f.to || null, _overdue: vagas ? false : f.overdue, _q: qa || null, _limit: 200,
+        ...(vagas ? { _category: "vaga_emprego" as const } : {}),
       }),
       sb.rpc("sac_stats", { _unit: f.unit || null }),
     ]).then(([l, s]) => {
@@ -67,7 +73,7 @@ function Sac() {
       setStats((s.data ?? null) as Stats | null);
     });
     return () => { cancel = true; };
-  }, [f, qa, tick]);
+  }, [f, qa, tick, vagas]);
 
   useEffect(() => {
     const sb = requireSupabase();
@@ -77,19 +83,20 @@ function Sac() {
 
   const active = useMemo(() => Object.entries(f).filter(([, v]) => v).length, [f]);
   const set = <K extends keyof F>(k: K, v: F[K]) => setF((p) => ({ ...p, [k]: v }));
-  const grouped = useMemo(() => SAC_STATUS.map((s) => ({ ...s, items: (rows ?? []).filter((r) => r.status === s.k) })), [rows]);
+  const grouped = useMemo(() => SAC_STATUS.map((s) => ({ ...s, label: vagas ? VAGA_STATUS[s.k] : s.label, items: (rows ?? []).filter((r) => r.status === s.k) })), [rows, vagas]);
+  const trocarAba = (a: Aba) => { if (a === aba) return; setRows(null); setAba(a); setF((p) => ({ ...p, type: "", priority: "", origin: "", overdue: false })); };
 
   const filters = (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Fld id="s-unit" label="Unidade"><NativeSelect id="s-unit" value={f.unit} onChange={(e) => set("unit", e.target.value)}><option value="">Todas</option>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</NativeSelect></Fld>
-      <Fld id="s-type" label="Tipo"><NativeSelect id="s-type" value={f.type} onChange={(e) => set("type", e.target.value)}><option value="">Todos</option>{Object.entries(COMPLAINT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></Fld>
-      <Fld id="s-pri" label="Prioridade"><NativeSelect id="s-pri" value={f.priority} onChange={(e) => set("priority", e.target.value)}><option value="">Todas</option>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></Fld>
+      {!vagas && <Fld id="s-type" label="Tipo"><NativeSelect id="s-type" value={f.type} onChange={(e) => set("type", e.target.value)}><option value="">Todos</option>{Object.entries(COMPLAINT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></Fld>}
+      {!vagas && <Fld id="s-pri" label="Prioridade"><NativeSelect id="s-pri" value={f.priority} onChange={(e) => set("priority", e.target.value)}><option value="">Todas</option>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></Fld>}
       <Fld id="s-ass" label="Responsável"><NativeSelect id="s-ass" value={f.assignee} onChange={(e) => set("assignee", e.target.value)}><option value="">Todos</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}</NativeSelect></Fld>
-      <Fld id="s-ori" label="Origem"><NativeSelect id="s-ori" value={f.origin} onChange={(e) => set("origin", e.target.value)}><option value="">Todas</option><option value="sdr_whatsapp">WhatsApp (SDR)</option><option value="telefone">Telefone</option><option value="presencial">Presencial</option><option value="site">Site</option></NativeSelect></Fld>
+      {!vagas && <Fld id="s-ori" label="Origem"><NativeSelect id="s-ori" value={f.origin} onChange={(e) => set("origin", e.target.value)}><option value="">Todas</option><option value="sdr_whatsapp">WhatsApp (SDR)</option><option value="telefone">Telefone</option><option value="presencial">Presencial</option><option value="site">Site</option></NativeSelect></Fld>}
       <Fld id="s-from" label="De"><Input id="s-from" type="date" value={f.from} onChange={(e) => set("from", e.target.value)} className="h-11 rounded-xl" /></Fld>
       <Fld id="s-to" label="Até"><Input id="s-to" type="date" value={f.to} onChange={(e) => set("to", e.target.value)} className="h-11 rounded-xl" /></Fld>
       <div className="flex items-end gap-2">
-        <label htmlFor="s-over" className="flex min-h-11 flex-1 items-center gap-2 text-sm"><Checkbox id="s-over" checked={f.overdue} onCheckedChange={(v) => set("overdue", v === true)} /> Só atrasados</label>
+        {!vagas ? <label htmlFor="s-over" className="flex min-h-11 flex-1 items-center gap-2 text-sm"><Checkbox id="s-over" checked={f.overdue} onCheckedChange={(v) => set("overdue", v === true)} /> Só atrasados</label> : <span className="flex-1" />}
         <Button variant="ghost" className="h-11" disabled={!active} onClick={() => setF(EMPTY)}>Limpar</Button>
       </div>
     </div>
@@ -99,10 +106,29 @@ function Sac() {
     <div className="fade-up">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <h1 className="truncate text-2xl font-semibold sm:text-4xl">SAC</h1>
-        <Button className="h-11" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Novo chamado</Button>
+        {!vagas ? <Button className="h-11" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Novo chamado</Button> : <span />}
       </div>
 
-      {stats && (
+      <div role="tablist" aria-label="Tipo de atendimento" className="mt-4 inline-flex rounded-2xl bg-surface p-1">
+        {([["chamados", "Chamados", stats?.open], ["vagas", "Vagas de emprego", stats?.vagas_novas]] as const).map(([k, label, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => trocarAba(k)}
+            className={`flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors ${aba === k ? "bg-card shadow-soft" : "text-muted-foreground"}`}>
+            {label}
+            {typeof n === "number" && n > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{n}</span>}
+          </button>
+        ))}
+      </div>
+
+      {stats && vagas && (
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Kpi label="Novos (sem análise)" v={stats.vagas_novas ?? 0} />
+          <Kpi label="Recebidos hoje" v={stats.vagas_hoje ?? 0} />
+          <Kpi label="Últimos 7 dias" v={stats.vagas_7d ?? 0} />
+          <Kpi label="Total" v={stats.vagas_total ?? 0} />
+        </div>
+      )}
+
+      {stats && !vagas && (
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Kpi label="Abertos hoje" v={stats.opened_today} />
           <Kpi label="Atrasados" v={stats.overdue} alert={stats.overdue > 0} onClick={() => set("overdue", true)} />
@@ -125,14 +151,14 @@ function Sac() {
         <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-3xl px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 md:hidden">
           <SheetHeader className="text-left"><SheetTitle>Filtros</SheetTitle></SheetHeader>
           <div className="mt-4">{filters}</div>
-          <Button className="mt-4 h-12 w-full" onClick={() => setSheet(false)}>Ver chamados</Button>
+          <Button className="mt-4 h-12 w-full" onClick={() => setSheet(false)}>{vagas ? "Ver currículos" : "Ver chamados"}</Button>
         </SheetContent>
       </Sheet>
 
       <div className="mt-5">
         {err ? <ErrorState message={err} onRetry={reload} />
           : !rows ? <ListSkeleton />
-          : rows.length === 0 ? <EmptyState icon={Headset} title="Nenhum chamado" text={active || qa ? "Tente outros filtros." : "Quando um cliente reclamar, o chamado aparece aqui."} action={<Button className="h-11" onClick={() => setCreating(true)}>Novo chamado</Button>} />
+          : rows.length === 0 ? <EmptyState icon={Headset} title={vagas ? "Nenhum currículo" : "Nenhum chamado"} text={active || qa ? "Tente outros filtros." : vagas ? "Quando alguém pedir vaga de emprego no WhatsApp, o atendente pede o currículo e ele aparece aqui." : "Quando um cliente reclamar, o chamado aparece aqui."} action={vagas ? undefined : <Button className="h-11" onClick={() => setCreating(true)}>Novo chamado</Button>} />
           : (
             <>
               {/* celular: grupos empilhados */}
@@ -140,7 +166,7 @@ function Sac() {
                 {grouped.filter((g) => g.items.length).map((g) => (
                   <section key={g.k}>
                     <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">{g.label}<span className="text-muted-foreground">{g.items.length}</span></h2>
-                    <ul className="space-y-2">{g.items.map((t) => <li key={t.id}><TicketCard t={t} onOpen={() => setOpenId(t.id)} /></li>)}</ul>
+                    <ul className="space-y-2">{g.items.map((t) => <li key={t.id}><TicketCard t={t} vaga={vagas} onOpen={() => setOpenId(t.id)} /></li>)}</ul>
                   </section>
                 ))}
               </div>
@@ -149,7 +175,7 @@ function Sac() {
                 {grouped.map((g) => (
                   <section key={g.k} className="min-w-0 rounded-2xl bg-surface p-2">
                     <h2 className="flex items-center justify-between px-2 py-1 text-sm font-semibold">{g.label}<span className="text-muted-foreground">{g.items.length}</span></h2>
-                    <ul className="mt-1 space-y-2">{g.items.map((t) => <li key={t.id}><TicketCard t={t} compact onOpen={() => setOpenId(t.id)} /></li>)}</ul>
+                    <ul className="mt-1 space-y-2">{g.items.map((t) => <li key={t.id}><TicketCard t={t} vaga={vagas} compact onOpen={() => setOpenId(t.id)} /></li>)}</ul>
                   </section>
                 ))}
               </div>
@@ -177,17 +203,17 @@ function Chip({ className, children }: { className: string; children: React.Reac
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${className}`}>{children}</span>;
 }
 
-function TicketCard({ t, onOpen, compact }: { t: Ticket; onOpen: () => void; compact?: boolean }) {
+function TicketCard({ t, onOpen, compact, vaga }: { t: Ticket; onOpen: () => void; compact?: boolean; vaga?: boolean }) {
   const open = t.status !== "resolvido" && t.status !== "encerrado";
   return (
     <button type="button" onClick={onOpen} className="w-full rounded-2xl border bg-card p-3 text-left shadow-soft">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Chip className={SAC_STATUS.find((s) => s.k === t.status)?.chip ?? ""}>{sacStatusLabel(t.status)}</Chip>
-        {open && <Chip className={SLA[t.sla_state]?.chip ?? ""}>{SLA[t.sla_state]?.label}</Chip>}
-        {(t.priority === "alta" || t.priority === "urgente") && <Chip className="bg-status-cancelled-bg text-status-cancelled">{PRIORITY[t.priority]}</Chip>}
+        <Chip className={SAC_STATUS.find((s) => s.k === t.status)?.chip ?? ""}>{vaga ? VAGA_STATUS[t.status] : sacStatusLabel(t.status)}</Chip>
+        {open && !vaga && <Chip className={SLA[t.sla_state]?.chip ?? ""}>{SLA[t.sla_state]?.label}</Chip>}
+        {!vaga && (t.priority === "alta" || t.priority === "urgente") && <Chip className="bg-status-cancelled-bg text-status-cancelled">{PRIORITY[t.priority]}</Chip>}
       </div>
       <p className="mt-2 line-clamp-2 break-words text-sm font-semibold">{t.subject}</p>
-      <p className="mt-0.5 truncate text-xs text-muted-foreground">{t.customer_name ?? "Cliente"} · {typeLabel(t.complaint_type, t.category)}</p>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground">{t.customer_name ?? (vaga ? "Candidato" : "Cliente")} · {vaga ? "Vaga de emprego" : typeLabel(t.complaint_type, t.category)}</p>
       {!compact && <p className="truncate text-xs text-muted-foreground">{t.unit_name ?? "Sem unidade"} · {ORIGIN[t.origin ?? "painel"] ?? t.origin}</p>}
       <p className="mt-1 truncate text-xs text-muted-foreground">{t.protocol} · {t.assignee_name ? `com ${t.assignee_name}` : "sem responsável"}</p>
     </button>
