@@ -1,13 +1,14 @@
 import { ApiError } from "@/lib/integration/errors";
 import {
   availabilityQuery, classifyBody, contextQuery, createReservationBody, crmSendMarkBody, crmSendsDueQuery, deliveryBody, findDeliveryQuery, findReservationsQuery,
-  followupMarkBody, followupsDueQuery, handoffBody, patchReservationBody, pricesQuery, sacBody,
+  followupMarkBody, followupsDueQuery, handoffBody, opsAlertEmailBody, patchReservationBody, pricesQuery, sacBody,
 } from "@/lib/integration/sdr-schemas";
 import { cancelMessage, deliveryMessage, handoffMessage, reservationMessage, reservationUpdateMessage, sacMessage } from "@/lib/integration/messages";
 import { PRICE_DISCLAIMER, WEEKDAY_NAMES, formatServices, priceText, type RawPrices } from "@/lib/prices";
 import { db, handleSdr, parseWith, rpc } from "./sdr.server";
 import type { ApiKeyCtx } from "./sdr.server";
 import { scopedResults, scopedUnits } from "./sdr-scope.server";
+import { opsAlertRecipients } from "@/lib/ops-alert";
 import { runNotificationsWorker } from "./notifications-worker.server";
 
 type Unit = { id: string; slug: string; name: string; city?: string | null; services?: string[]; has_delivery?: boolean };
@@ -129,6 +130,27 @@ export const runEmails = (request: Request) =>
   handleSdr(request, { endpoint: "/emails/run", scope: "write" }, async ({ key, url }) => {
     if (key.unit_ids.length) throw new ApiError("FORBIDDEN_SCOPE");
     return { data: await runNotificationsWorker(url.origin) };
+  });
+
+/**
+ * E-mail de alerta técnico para a equipe de operação (OpenAI com erro, caixa do WhatsApp desconectada...), enviado pelo
+ * mesmo provedor do painel. Os destinatários são fixos no servidor (OPS_ALERT_EMAILS ou o padrão em lib/ops-alert),
+ * nunca vêm do corpo: assim a chave não serve de retransmissor de e-mail. Sai na hora, sem esperar a rodada da fila.
+ */
+export const opsAlertEmail = (request: Request) =>
+  handleSdr(request, { endpoint: "/alerts/email", scope: "write" }, async ({ key, body, url }) => {
+    if (key.unit_ids.length) throw new ApiError("FORBIDDEN_SCOPE");
+    const b = parseWith(opsAlertEmailBody, body);
+    const to = opsAlertRecipients(process.env["OPS_ALERT_EMAILS"]);
+    const stamp = b.dedupe_key ?? crypto.randomUUID();
+    const rows = to.map((email) => ({
+      organization_id: key.organization_id, kind: "alerta", to_email: email, subject: `[Candeeiro] ${b.subject}`.slice(0, 200),
+      body_text: b.text, link_path: "/admin", dedupe_key: `ops:${stamp}:${email}`,
+    }));
+    const { error } = await db().from("email_outbox").upsert(rows, { onConflict: "dedupe_key", ignoreDuplicates: true });
+    if (error) throw new ApiError("INTERNAL_ERROR");
+    const run = await runNotificationsWorker(url.origin);
+    return { status: 202, data: { queued: to.length, send: "sent" in run ? { sent: run.sent, failed: run.failed } : { skipped: run.skipped } } };
   });
 
 export const listUnits = (request: Request) =>

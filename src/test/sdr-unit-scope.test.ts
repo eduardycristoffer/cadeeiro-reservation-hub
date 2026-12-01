@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   calls: [] as { name: string; args: Record<string, unknown> }[],
   queryError: false,
   replay: null as unknown,
+  upserts: [] as { table: string; rows: Record<string, unknown>[]; opts: unknown }[],
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
@@ -20,6 +21,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
       in: (field: string, values: unknown[]) => { rows = rows.filter((r) => values.includes(r[field])); return chain; },
       lt: () => chain,
       insert: () => chain, update: () => chain, delete: () => chain,
+      upsert: (r: Record<string, unknown>[], opts: unknown) => { state.upserts.push({ table, rows: r, opts }); return chain; },
       maybeSingle: async () => table === "api_idempotency" ? { data: state.replay, error: null } : { ...result(), data: rows[0] ?? null },
       then: (resolve: (v: unknown) => unknown) => Promise.resolve(result()).then(resolve),
     };
@@ -73,7 +75,7 @@ beforeEach(() => {
     crm_conversations: [{ external_id: "anapolis-conv", unit_id: AN, organization_id: "org" }],
     crm_sends: [{ id: SEND_GO, unit_id: GO, organization_id: "org" }, { id: SEND_AN, unit_id: AN, organization_id: "org" }, { id: SEND_NO_UNIT, unit_id: null, organization_id: "org" }],
   };
-  state.calls = []; state.queryError = false; state.replay = null;
+  state.calls = []; state.queryError = false; state.replay = null; state.upserts = [];
 });
 
 describe("chave Goiânia: todos os endpoints", () => {
@@ -253,5 +255,47 @@ describe("/emails/run (fila de e-mails de alerta)", () => {
     const r = await call();
     expect(r.status).toBe(200);
     expect((await r.json()).data).toEqual({ ok: true, skipped: "sem_provedor", push: { ok: true, skipped: "sem_chave" } });
+  });
+});
+
+describe("/alerts/email (alerta técnico por e-mail)", () => {
+  const body = { subject: "OpenAI com erro", text: "Erro 429 na sonda.\nÚltimo erro: sem créditos." };
+  const call = (b: unknown = body) => h.opsAlertEmail(request("/alerts/email", b));
+  it("chave de uma unidade só não envia", async () => {
+    state.key.unit_ids = [GO];
+    expect((await call()).status).toBe(403);
+    expect(state.upserts).toHaveLength(0);
+  });
+  it("chave só de leitura não envia", async () => {
+    state.key.unit_ids = []; state.key.scopes = ["read"];
+    expect((await call()).status).toBe(403);
+    expect(state.upserts).toHaveLength(0);
+  });
+  it("corpo inválido (sem texto, ou chave de repetição com caracteres perigosos) é recusado", async () => {
+    state.key.unit_ids = [];
+    expect((await call({ subject: "x" })).status).toBe(422);
+    expect((await call({ ...body, dedupe_key: "a b\nc" })).status).toBe(422);
+    expect(state.upserts).toHaveLength(0);
+  });
+  it("chave da rede enfileira para o destinatário fixo e dispara o envio", async () => {
+    state.key.unit_ids = [];
+    const r = await call({ ...body, dedupe_key: "openai:2026-11-30T23", to: "outra@pessoa.com" });
+    expect(r.status).toBe(202);
+    expect((await r.json()).data).toEqual({ queued: 1, send: { skipped: "sem_provedor" } });
+    expect(state.upserts).toHaveLength(1);
+    expect(state.upserts[0]!.table).toBe("email_outbox");
+    expect(state.upserts[0]!.opts).toEqual({ onConflict: "dedupe_key", ignoreDuplicates: true });
+    expect(state.upserts[0]!.rows).toEqual([{
+      organization_id: "org", kind: "alerta", to_email: "eduardy@tryadecorp.com.br", subject: "[Candeeiro] OpenAI com erro",
+      body_text: body.text, link_path: "/admin", dedupe_key: "ops:openai:2026-11-30T23:eduardy@tryadecorp.com.br",
+    }]);
+  });
+  it("OPS_ALERT_EMAILS troca os destinatários", async () => {
+    state.key.unit_ids = [];
+    vi.stubEnv("OPS_ALERT_EMAILS", "a@x.com; B@x.com");
+    try {
+      await call();
+      expect(state.upserts[0]!.rows.map((x) => x["to_email"])).toEqual(["a@x.com", "b@x.com"]);
+    } finally { vi.unstubAllEnvs(); }
   });
 });
