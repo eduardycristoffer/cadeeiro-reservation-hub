@@ -57,6 +57,7 @@ import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicCrmWebhookTokenRouteImport } from './routes/api.public.crm.webhook.$token'
+import { Route as ApiPublicSdrAlertsEmailRouteImport } from './routes/api.public.sdr.alerts.email'
 import { Route as ApiPublicSdrConversationsClassifyRouteImport } from './routes/api.public.sdr.conversations.classify'
 import { Route as ApiPublicSdrCrmSendsRouteImport } from './routes/api.public.sdr.crm.sends'
 import { Route as ApiPublicSdrEmailsRunRouteImport } from './routes/api.public.sdr.emails.run'
@@ -310,6 +311,11 @@ const ApiPublicCrmWebhookTokenRoute =
     path: '/api/public/crm/webhook/$token',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicSdrAlertsEmailRoute = ApiPublicSdrAlertsEmailRouteImport.update({
+  id: '/api/public/sdr/alerts/email',
+  path: '/api/public/sdr/alerts/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSdrConversationsClassifyRoute =
   ApiPublicSdrConversationsClassifyRouteImport.update({
     id: '/api/public/sdr/conversations/classify',
@@ -393,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/crm/webhook/$token': typeof ApiPublicCrmWebhookTokenRoute
+  '/api/public/sdr/alerts/email': typeof ApiPublicSdrAlertsEmailRoute
   '/api/public/sdr/conversations/classify': typeof ApiPublicSdrConversationsClassifyRoute
   '/api/public/sdr/crm/sends': typeof ApiPublicSdrCrmSendsRouteWithChildren
   '/api/public/sdr/emails/run': typeof ApiPublicSdrEmailsRunRoute
@@ -448,6 +455,7 @@ export interface FileRoutesByTo {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/crm/webhook/$token': typeof ApiPublicCrmWebhookTokenRoute
+  '/api/public/sdr/alerts/email': typeof ApiPublicSdrAlertsEmailRoute
   '/api/public/sdr/conversations/classify': typeof ApiPublicSdrConversationsClassifyRoute
   '/api/public/sdr/crm/sends': typeof ApiPublicSdrCrmSendsRouteWithChildren
   '/api/public/sdr/emails/run': typeof ApiPublicSdrEmailsRunRoute
@@ -505,6 +513,7 @@ export interface FileRoutesById {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/api/public/crm/webhook/$token': typeof ApiPublicCrmWebhookTokenRoute
+  '/api/public/sdr/alerts/email': typeof ApiPublicSdrAlertsEmailRoute
   '/api/public/sdr/conversations/classify': typeof ApiPublicSdrConversationsClassifyRoute
   '/api/public/sdr/crm/sends': typeof ApiPublicSdrCrmSendsRouteWithChildren
   '/api/public/sdr/emails/run': typeof ApiPublicSdrEmailsRunRoute
@@ -563,6 +572,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/crm/webhook/$token'
+    | '/api/public/sdr/alerts/email'
     | '/api/public/sdr/conversations/classify'
     | '/api/public/sdr/crm/sends'
     | '/api/public/sdr/emails/run'
@@ -618,6 +628,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/crm/webhook/$token'
+    | '/api/public/sdr/alerts/email'
     | '/api/public/sdr/conversations/classify'
     | '/api/public/sdr/crm/sends'
     | '/api/public/sdr/emails/run'
@@ -674,6 +685,7 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
     | '/api/public/crm/webhook/$token'
+    | '/api/public/sdr/alerts/email'
     | '/api/public/sdr/conversations/classify'
     | '/api/public/sdr/crm/sends'
     | '/api/public/sdr/emails/run'
@@ -710,6 +722,7 @@ export interface RootRouteChildren {
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   ApiPublicCrmWebhookTokenRoute: typeof ApiPublicCrmWebhookTokenRoute
+  ApiPublicSdrAlertsEmailRoute: typeof ApiPublicSdrAlertsEmailRoute
   ApiPublicSdrConversationsClassifyRoute: typeof ApiPublicSdrConversationsClassifyRoute
   ApiPublicSdrCrmSendsRoute: typeof ApiPublicSdrCrmSendsRouteWithChildren
   ApiPublicSdrEmailsRunRoute: typeof ApiPublicSdrEmailsRunRoute
@@ -1053,6 +1066,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCrmWebhookTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/sdr/alerts/email': {
+      id: '/api/public/sdr/alerts/email'
+      path: '/api/public/sdr/alerts/email'
+      fullPath: '/api/public/sdr/alerts/email'
+      preLoaderRoute: typeof ApiPublicSdrAlertsEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sdr/conversations/classify': {
       id: '/api/public/sdr/conversations/classify'
       path: '/api/public/sdr/conversations/classify'
@@ -1216,6 +1236,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   ApiPublicCrmWebhookTokenRoute: ApiPublicCrmWebhookTokenRoute,
+  ApiPublicSdrAlertsEmailRoute: ApiPublicSdrAlertsEmailRoute,
   ApiPublicSdrConversationsClassifyRoute:
     ApiPublicSdrConversationsClassifyRoute,
   ApiPublicSdrCrmSendsRoute: ApiPublicSdrCrmSendsRouteWithChildren,

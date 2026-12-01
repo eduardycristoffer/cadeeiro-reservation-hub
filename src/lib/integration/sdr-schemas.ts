@@ -134,3 +134,10 @@ export const handoffBody = z.object({
   unit_id: z.string().uuid().optional().nullable(),
   reason: z.string().max(500).optional().nullable(),
 });
+
+/** E-mail de alerta técnico (OpenAI fora, caixa do WhatsApp desconectada...). O destinatário NUNCA vem do corpo: é fixo no servidor. */
+export const opsAlertEmailBody = z.object({
+  subject: z.string().trim().min(1).max(160),
+  text: z.string().trim().min(1).max(1900),
+  dedupe_key: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9:_.-]+$/, "use letras, números e : _ . -").optional(),
+});
